@@ -14,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -216,3 +216,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Frontend dependencies and generated caches (dist/ and *.log are covered above)
+node_modules/
+/frontend/.vite/
+/frontend/.vite-temp/
+/frontend/coverage/
+
+# Local pilot history and redundant captures; curated evidence stays versioned
+/docs/brand-pilot/evidence/*.png
+/docs/brand-pilot/evidence/validation.json
+/docs/brand-pilot/evidence/production.json
+/docs/brand-pilot/evidence/01.1/landing-*.png
+/docs/brand-pilot/evidence/01.1/login-notice-*.png
+/docs/brand-pilot/evidence/01.1/recovery-unavailable-*.png

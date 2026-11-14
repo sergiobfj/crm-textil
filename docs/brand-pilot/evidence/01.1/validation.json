@@ -1,0 +1,752 @@
+{
+  "origin": "http://127.0.0.1:5174",
+  "viewports": [
+    {
+      "mode": "login",
+      "width": 1920,
+      "height": 1080,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "username"
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "required": true,
+          "autocomplete": "current-password"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 384,
+          "height": 52
+        },
+        {
+          "name": "password",
+          "width": 384,
+          "height": 52
+        },
+        {
+          "name": "Mostrar senha",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "name": "Entrar",
+          "width": 384,
+          "height": 52
+        },
+        {
+          "name": "Recuperar meu acesso",
+          "width": 141.296875,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "recovery",
+      "width": 1920,
+      "height": 1080,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "email"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 384,
+          "height": 52
+        },
+        {
+          "name": "Solicitar recuperação",
+          "width": 384,
+          "height": 52
+        },
+        {
+          "name": "Voltar para entrar",
+          "width": 131.453125,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "login",
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "username"
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "required": true,
+          "autocomplete": "current-password"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "password",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Mostrar senha",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "name": "Entrar",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Recuperar meu acesso",
+          "width": 141.296875,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "recovery",
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "email"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Solicitar recuperação",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Voltar para entrar",
+          "width": 131.453125,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "login",
+      "width": 1280,
+      "height": 800,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "username"
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "required": true,
+          "autocomplete": "current-password"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "password",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Mostrar senha",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "name": "Entrar",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Recuperar meu acesso",
+          "width": 141.296875,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "recovery",
+      "width": 1280,
+      "height": 800,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "email"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Solicitar recuperação",
+          "width": 368,
+          "height": 52
+        },
+        {
+          "name": "Voltar para entrar",
+          "width": 131.453125,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "login",
+      "width": 768,
+      "height": 1024,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "username"
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "required": true,
+          "autocomplete": "current-password"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 350.71875,
+          "height": 52
+        },
+        {
+          "name": "password",
+          "width": 350.71875,
+          "height": 52
+        },
+        {
+          "name": "Mostrar senha",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "name": "Entrar",
+          "width": 350.71875,
+          "height": 52
+        },
+        {
+          "name": "Recuperar meu acesso",
+          "width": 141.296875,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "recovery",
+      "width": 768,
+      "height": 1024,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "email"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 350.71875,
+          "height": 52
+        },
+        {
+          "name": "Solicitar recuperação",
+          "width": 350.71875,
+          "height": 52
+        },
+        {
+          "name": "Voltar para entrar",
+          "width": 131.453125,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "login",
+      "width": 390,
+      "height": 844,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "username"
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "required": true,
+          "autocomplete": "current-password"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 334,
+          "height": 52
+        },
+        {
+          "name": "password",
+          "width": 334,
+          "height": 52
+        },
+        {
+          "name": "Mostrar senha",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "name": "Entrar",
+          "width": 334,
+          "height": 52
+        },
+        {
+          "name": "Recuperar meu acesso",
+          "width": 141.296875,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    },
+    {
+      "mode": "recovery",
+      "width": 390,
+      "height": 844,
+      "overflow": false,
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "autocomplete": "email"
+        }
+      ],
+      "targets": [
+        {
+          "name": "email",
+          "width": 334,
+          "height": 52
+        },
+        {
+          "name": "Solicitar recuperação",
+          "width": 334,
+          "height": 52
+        },
+        {
+          "name": "Voltar para entrar",
+          "width": 131.453125,
+          "height": 44
+        },
+        {
+          "name": "Criado por SECCO",
+          "width": 110.671875,
+          "height": 44
+        }
+      ],
+      "accessibility": {
+        "violations": [],
+        "passed": 37,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              [
+                "h2 > span:nth-child(1)"
+              ],
+              [
+                "span:nth-child(2)"
+              ]
+            ]
+          }
+        ],
+        "editorialContrast": {
+          "foreground": "rgb(23, 59, 55)",
+          "background": "rgb(236, 232, 221)",
+          "ratio": 9.99
+        }
+      }
+    }
+  ],
+  "behavior": [
+    "Landing mantém link de acesso em 1440px",
+    "Link legado da Landing abre login em 1440px",
+    "Landing mantém link de acesso em 900px",
+    "Link legado da Landing abre login em 900px",
+    "Landing mantém link de acesso em 375px",
+    "Link legado da Landing abre login em 375px",
+    "URL legada remove cadastro e preserva outros parâmetros/hash",
+    "Login tem somente e-mail e senha, sem abas de cadastro",
+    "Nenhum convite de cadastro público visível",
+    "Texto de acesso sem traços usados como separadores editoriais",
+    "Login vazio é bloqueado nativamente",
+    "E-mail inválido é bloqueado nativamente",
+    "Mostrar senha mantém valor e comunica estado",
+    "Ocultar senha mantém valor",
+    "Envio preserva aviso original sem autenticação fictícia",
+    "Assinatura SECCO usa destino e atributos de segurança corretos",
+    "Recuperação tem URL própria e somente campo de e-mail",
+    "Mudança de experiência coloca foco no título",
+    "Teclado segue para e-mail com foco visível",
+    "Recuperação vazia é bloqueada nativamente",
+    "Recuperação com e-mail inválido é bloqueada",
+    "Recuperação informa indisponibilidade, sem simular envio",
+    "Feedback de indisponibilidade passa na auditoria Axe",
+    "Retorno ao login limpa formulário e feedback",
+    "Voltar no navegador restaura recuperação",
+    "Reload mantém experiência de recuperação",
+    "Sem overflow adicional em 320px",
+    "Sem overflow adicional em 700px",
+    "Sem overflow adicional em 701px",
+    "Sem overflow adicional em 1024px",
+    "Preferência por movimento reduzido respeitada",
+    "Nenhuma solicitação a API ou envio de e-mail",
+    "Nenhum erro JavaScript",
+    "Contraste editorial Ink sobre Cream validado numericamente",
+    "Ordem completa de Tab no login: e-mail, senha, mostrar senha, Entrar, recuperar e SECCO",
+    "Shift+Tab e Space operam a visualização da senha pelo teclado",
+    "Todos os campos, botões e links de acesso e assinatura têm altura mínima de 44 px nos dez cenários"
+  ],
+  "landing": [
+    {
+      "width": 1440,
+      "identical": true,
+      "sha256": "44ef5711386b36decc6b4125e8317659e5beb147849fd63597d22ac889b89185",
+      "differentPixels": 0,
+      "differenceBounds": null
+    },
+    {
+      "width": 900,
+      "identical": false,
+      "sha256": "6325156eca0d044ccba3a8f5a12ef815c29cb62682962de857662a090579fa64",
+      "differentPixels": 1,
+      "differenceBounds": [
+        63,
+        3285,
+        64,
+        3286
+      ]
+    },
+    {
+      "width": 375,
+      "identical": true,
+      "sha256": "12570170963b5c58ff4712ed5bce3a4edf15f645e734d80faff4434b49a7f2d8",
+      "differentPixels": 0,
+      "differenceBounds": null
+    }
+  ],
+  "console": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5174/favicon.ico"
+    }
+  ],
+  "runtimeErrors": [],
+  "apiRequests": [],
+  "build": {
+    "command": "npm run build",
+    "exitCode": 0,
+    "modules": 1880,
+    "cssKB": 29.36,
+    "jsKB": 257.3,
+    "fontsKB": [
+      24.74,
+      48.25
+    ]
+  },
+  "manualEditorialReview": "Ink sobre Cream, 9.99:1. Título inspecionado nas capturas; sem obstrução do texto. Axe mantém leitura inconclusiva de sobreposição."
+}
