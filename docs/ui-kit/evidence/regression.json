@@ -1,0 +1,179 @@
+{
+  "auth": [
+    {
+      "mode": "login",
+      "width": 1920,
+      "height": 1080,
+      "identical": true,
+      "sha256": "d47cbb287ca79c80445f2219446dedefe93147e322c1242871499b15a6ff3c1f",
+      "approvedSha256": "d47cbb287ca79c80445f2219446dedefe93147e322c1242871499b15a6ff3c1f",
+      "overflow": false
+    },
+    {
+      "mode": "recovery",
+      "width": 1920,
+      "height": 1080,
+      "identical": true,
+      "sha256": "b831d703f22f70f1dc6d50b2d8c874fbeae01262c259fa642f074686dcb95772",
+      "approvedSha256": "b831d703f22f70f1dc6d50b2d8c874fbeae01262c259fa642f074686dcb95772",
+      "overflow": false
+    },
+    {
+      "mode": "login",
+      "width": 1440,
+      "height": 900,
+      "identical": true,
+      "sha256": "aba1c661dd17d2e6920b070ab8ce6876cea3c015345541db00e3ca85d0d4c254",
+      "approvedSha256": "aba1c661dd17d2e6920b070ab8ce6876cea3c015345541db00e3ca85d0d4c254",
+      "overflow": false
+    },
+    {
+      "mode": "recovery",
+      "width": 1440,
+      "height": 900,
+      "identical": true,
+      "sha256": "dba720926bb05eb3f0c553430ac13cbed1796e48bdfe906543688a65c43b0b41",
+      "approvedSha256": "dba720926bb05eb3f0c553430ac13cbed1796e48bdfe906543688a65c43b0b41",
+      "overflow": false
+    },
+    {
+      "mode": "login",
+      "width": 1280,
+      "height": 800,
+      "identical": true,
+      "sha256": "70f78f26086cce906387fdd8857c5f65b6638e1b618f013fb85defa549f58d1e",
+      "approvedSha256": "70f78f26086cce906387fdd8857c5f65b6638e1b618f013fb85defa549f58d1e",
+      "overflow": false
+    },
+    {
+      "mode": "recovery",
+      "width": 1280,
+      "height": 800,
+      "identical": true,
+      "sha256": "effd662ad8bb080d462cc5a57dda07454d2351681ad6f5a40a0153272bac1892",
+      "approvedSha256": "effd662ad8bb080d462cc5a57dda07454d2351681ad6f5a40a0153272bac1892",
+      "overflow": false
+    },
+    {
+      "mode": "login",
+      "width": 768,
+      "height": 1024,
+      "identical": true,
+      "sha256": "7e7afcd3e573bc7bda08c6c3c9458b1ea4c30ce7101a065c830e7d398ac369b2",
+      "approvedSha256": "7e7afcd3e573bc7bda08c6c3c9458b1ea4c30ce7101a065c830e7d398ac369b2",
+      "overflow": false
+    },
+    {
+      "mode": "recovery",
+      "width": 768,
+      "height": 1024,
+      "identical": true,
+      "sha256": "8854a4c12320ffb7ed8a144080cc5b074ec6ad5d9c5d1dd92336736d017b6b53",
+      "approvedSha256": "8854a4c12320ffb7ed8a144080cc5b074ec6ad5d9c5d1dd92336736d017b6b53",
+      "overflow": false
+    },
+    {
+      "mode": "login",
+      "width": 390,
+      "height": 844,
+      "identical": true,
+      "sha256": "fd425a675a9e04ee37ea5c0240e98ce135b59871d41173917836bcafe92f1361",
+      "approvedSha256": "fd425a675a9e04ee37ea5c0240e98ce135b59871d41173917836bcafe92f1361",
+      "overflow": false
+    },
+    {
+      "mode": "recovery",
+      "width": 390,
+      "height": 844,
+      "identical": true,
+      "sha256": "bc225ad0fa8aaf2800baf837e7d446e0583e3681b12bf6935446338910a9c0f7",
+      "approvedSha256": "bc225ad0fa8aaf2800baf837e7d446e0583e3681b12bf6935446338910a9c0f7",
+      "overflow": false
+    }
+  ],
+  "landing": [
+    {
+      "width": 1440,
+      "identical": true,
+      "sha256": "44ef5711386b36decc6b4125e8317659e5beb147849fd63597d22ac889b89185",
+      "approvedSha256": "44ef5711386b36decc6b4125e8317659e5beb147849fd63597d22ac889b89185"
+    },
+    {
+      "width": 900,
+      "identical": true,
+      "sha256": "10267955bf0acc1f821367d83f63cb1440fe5087ede744c14884aabf266fb33a",
+      "approvedSha256": "10267955bf0acc1f821367d83f63cb1440fe5087ede744c14884aabf266fb33a"
+    },
+    {
+      "width": 375,
+      "identical": true,
+      "sha256": "12570170963b5c58ff4712ed5bce3a4edf15f645e734d80faff4434b49a7f2d8",
+      "approvedSha256": "12570170963b5c58ff4712ed5bce3a4edf15f645e734d80faff4434b49a7f2d8"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Legacy signup resolves to login preserving context",
+      "pass": true
+    },
+    {
+      "name": "Native required login validation",
+      "pass": true
+    },
+    {
+      "name": "Password visibility retained",
+      "pass": true
+    },
+    {
+      "name": "Login keeps approved pilot notice",
+      "pass": true
+    },
+    {
+      "name": "Recovery mode URL",
+      "pass": true
+    },
+    {
+      "name": "Recovery reports unavailability",
+      "pass": true
+    },
+    {
+      "name": "Return to login URL",
+      "pass": true
+    },
+    {
+      "name": "Production route does not render catalog",
+      "pass": true
+    },
+    {
+      "name": "Production fallback renders existing Landing",
+      "pass": true
+    },
+    {
+      "name": "No backend API calls from public pilot",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "assets": [
+    {
+      "filename": "dm-serif-display-latin-regular-C5_t9oOD.woff2",
+      "bytes": 24744
+    },
+    {
+      "filename": "index-BR5KQn94.css",
+      "bytes": 29960
+    },
+    {
+      "filename": "index-f6kLFbao.js",
+      "bytes": 258271
+    },
+    {
+      "filename": "inter-latin-variable-Dx4kXJAl.woff2",
+      "bytes": 48256
+    }
+  ],
+  "production": {
+    "catalogAbsent": true
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "checks": [
+    {
+      "name": "Copied composition imports every UI dependency",
+      "pass": true
+    },
+    {
+      "name": "Backdrop dismissal restores modal trigger",
+      "pass": true
+    },
+    {
+      "name": "Confirmation supports reverse focus cycle",
+      "pass": true
+    },
+    {
+      "name": "Reference states expose error and loading locally",
+      "pass": true
+    },
+    {
+      "name": "Dropdown pointer selection and outside dismissal",
+      "pass": true
+    },
+    {
+      "name": "Tooltip stays within mobile viewport and dismisses from pointer hover",
+      "pass": true
+    },
+    {
+      "name": "Touch fields and actions are at least 44px and text uses 16px",
+      "pass": true
+    },
+    {
+      "name": "Catalog reflows at 320px with touch controls",
+      "pass": true
+    },
+    {
+      "name": "External Button preserves rel and prevents opener access",
+      "pass": true
+    },
+    {
+      "name": "Disabled link has no destination and cannot invoke its callback",
+      "pass": true
+    },
+    {
+      "name": "Loading IconButton replaces icon without overflow and disables activation",
+      "pass": true
+    },
+    {
+      "name": "Modal focus cycle handles native radio groups, summary and hidden or disabled controls",
+      "pass": true
+    }
+  ],
+  "contrast": [
+    {
+      "fg": "#173b37",
+      "bg": "#ffffff",
+      "ratio": 12.23,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#173b37",
+      "bg": "#ece8dd",
+      "ratio": 9.99,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#173b37",
+      "bg": "#f7f7f4",
+      "ratio": 11.39,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#173b37",
+      "bg": "#a8d4bb",
+      "ratio": 7.45,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#64716e",
+      "bg": "#ffffff",
+      "ratio": 5.09,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#64716e",
+      "bg": "#f7f7f4",
+      "ratio": 4.74,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#2e6b4f",
+      "bg": "#e4f1e9",
+      "ratio": 5.42,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#8a5a12",
+      "bg": "#f8eedc",
+      "ratio": 5.14,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#a23b2a",
+      "bg": "#fbe6e1",
+      "ratio": 5.48,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#3f5551",
+      "bg": "#eef1ef",
+      "ratio": 7.02,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#ffffff",
+      "bg": "#173b37",
+      "ratio": 12.23,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "fg": "#ffffff",
+      "bg": "#a23b2a",
+      "ratio": 6.57,
+      "minimum": 4.5,
+      "pass": true
+    }
+  ],
+  "screenshots": [
+    "documentacao-form-field.png",
+    "confirmacao-1440.png",
+    "composicao-erro-1440.png",
+    "composicao-carregamento-1440.png",
+    "dropdown-1440.png",
+    "formularios-toque-390.png"
+  ],
+  "incompleteReview": [
+    {
+      "target": [
+        "#_r_a_"
+      ],
+      "summary": [
+        "Element's background color could not be determined because it's partially obscured by another element"
+      ]
+    }
+  ]
+}
