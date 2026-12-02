@@ -1,0 +1,11 @@
+/* Identificação permanente do dashboard demonstrativo. Carregado somente por DashboardPage. */
+.dashboard-demo-note {
+  margin: 0 0 var(--space-16);
+  padding: var(--space-8) var(--space-12);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--cream);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}

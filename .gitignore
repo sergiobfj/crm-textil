@@ -217,11 +217,22 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Frontend dependencies and generated caches (dist/ and *.log are covered above)
+# Frontend dependencies and generated caches (dist/ and *.log are also covered above)
 node_modules/
+dist/
+.vite/
 /frontend/.vite/
 /frontend/.vite-temp/
 /frontend/coverage/
+
+# Environment variables: only the example file is versioned
+.env.*
+!.env.example
+
+# Package manager logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
 # Local pilot history and redundant captures; curated evidence stays versioned
 /docs/brand-pilot/evidence/*.png
