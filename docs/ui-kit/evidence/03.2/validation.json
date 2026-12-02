@@ -1,0 +1,853 @@
+{
+  "checks": [
+    {
+      "name": "Public API retains exactly 37 components",
+      "pass": true
+    },
+    {
+      "name": "Modal closes once, restores focus and does not steal focus on later unmount",
+      "pass": true
+    },
+    {
+      "name": "Modal initially open survives StrictMode and restores its initial trigger",
+      "pass": true
+    },
+    {
+      "name": "Modal explicit close, backdrop and non-dismissible state",
+      "pass": true
+    },
+    {
+      "name": "Tabs dynamic recovery, empty and disabled (uncontrolled)",
+      "pass": true
+    },
+    {
+      "name": "Tabs dynamic recovery, empty and disabled (controlled)",
+      "pass": true
+    },
+    {
+      "name": "Controlled Tabs notifies one recovery without depending on parent acceptance",
+      "pass": true
+    },
+    {
+      "name": "Kanban empty arrays, fragments and absent content show help; zero and cards remain content",
+      "pass": true
+    },
+    {
+      "name": "Legacy and official controls coexist regardless of stylesheet order",
+      "pass": true
+    },
+    {
+      "name": "Shared fonts load without authentication styles",
+      "pass": true
+    },
+    {
+      "name": "Composition tab panels contain the controlled preview and expansion returns to the same scene",
+      "pass": true
+    },
+    {
+      "name": "Existing field, password, search, menu and pagination interactions remain functional",
+      "pass": true
+    },
+    {
+      "name": "Catalog fundamentos 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog acoes 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog formularios 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog navegacao 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog dados 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog feedback 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog operacionais 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog composicoes 1440px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog fundamentos 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog acoes 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog formularios 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog navegacao 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog dados 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog feedback 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog operacionais 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog composicoes 768px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog fundamentos 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog acoes 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog formularios 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog navegacao 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog dados 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog feedback 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog operacionais 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Catalog composicoes 390px: reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded shell 1920px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded dashboard 1920px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded kanban 1920px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded ficha 1920px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded remessa 1920px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded states 1920px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded shell 1440px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded dashboard 1440px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded kanban 1440px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded ficha 1440px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded remessa 1440px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded states 1440px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded shell 1280px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded dashboard 1280px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded kanban 1280px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded ficha 1280px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded remessa 1280px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded states 1280px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded shell 768px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded dashboard 768px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded kanban 768px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded ficha 768px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded remessa 768px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded states 768px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded shell 390px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded dashboard 390px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded kanban 390px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded ficha 390px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded remessa 390px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Expanded states 390px: context, reflow and accessibility",
+      "pass": true
+    },
+    {
+      "name": "Touch and mobile navigation preserve accessible targets",
+      "pass": true
+    },
+    {
+      "name": "Authentication remains pixel-identical in five dimensions",
+      "pass": true
+    },
+    {
+      "name": "Landing base preserves pixels at 1440, 900 and 375px with isolated raster tolerance",
+      "pass": true
+    },
+    {
+      "name": "Production omits catalog, expanded preview and test fixtures",
+      "pass": true
+    },
+    {
+      "name": "Backend, dependencies, approved auth markup and Landing source are unchanged",
+      "pass": true
+    },
+    {
+      "name": "No new JavaScript runtime errors",
+      "pass": true
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "modal-keyboard",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "tabs-all-disabled-false",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "tabs-empty-false",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "tabs-all-disabled-true",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "tabs-empty-true",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-fundamentos-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-acoes-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-formularios-1440",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_a_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "catalog-navegacao-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-dados-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-feedback-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-operacionais-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-composicoes-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-fundamentos-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-acoes-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-formularios-768",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_a_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "catalog-navegacao-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-dados-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-feedback-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-operacionais-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-composicoes-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-fundamentos-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-acoes-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-formularios-390",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_a_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "catalog-navegacao-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-dados-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-feedback-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-operacionais-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "catalog-composicoes-390",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_2_-tab-remessa"
+            ],
+            [
+              "#_r_2_-tab-states"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "expanded-shell-1920",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-dashboard-1920",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-kanban-1920",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-ficha-1920",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-remessa-1920",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_d_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "expanded-states-1920",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-shell-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-dashboard-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-kanban-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-ficha-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-remessa-1440",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_d_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "expanded-states-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-shell-1280",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-dashboard-1280",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-kanban-1280",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-ficha-1280",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-remessa-1280",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_d_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "expanded-states-1280",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-shell-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-dashboard-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-kanban-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-ficha-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-remessa-768",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_d_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "expanded-states-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-shell-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-dashboard-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-kanban-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-ficha-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-remessa-390",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "targets": [
+            [
+              "#_r_d_"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "expanded-states-390",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "expanded-mobile-navigation",
+      "violations": [],
+      "incomplete": []
+    }
+  ],
+  "screenshots": [
+    "expanded-dashboard-1920x1080.png",
+    "expanded-kanban-1920x1080.png",
+    "expanded-shell-1440x900.png",
+    "expanded-dashboard-1440x900.png",
+    "expanded-kanban-1440x900.png",
+    "expanded-ficha-1440x900.png",
+    "expanded-remessa-1440x900.png",
+    "expanded-states-1440x900.png",
+    "expanded-dashboard-768x1024.png",
+    "expanded-dashboard-390x844.png",
+    "expanded-remessa-390x844.png"
+  ],
+  "auth": [
+    {
+      "mode": "login",
+      "width": 1920,
+      "height": 1080,
+      "identical": true,
+      "sha256": "d47cbb287ca79c80445f2219446dedefe93147e322c1242871499b15a6ff3c1f",
+      "approvedSha256": "d47cbb287ca79c80445f2219446dedefe93147e322c1242871499b15a6ff3c1f"
+    },
+    {
+      "mode": "recovery",
+      "width": 1920,
+      "height": 1080,
+      "identical": true,
+      "sha256": "b831d703f22f70f1dc6d50b2d8c874fbeae01262c259fa642f074686dcb95772",
+      "approvedSha256": "b831d703f22f70f1dc6d50b2d8c874fbeae01262c259fa642f074686dcb95772"
+    },
+    {
+      "mode": "login",
+      "width": 1440,
+      "height": 900,
+      "identical": true,
+      "sha256": "aba1c661dd17d2e6920b070ab8ce6876cea3c015345541db00e3ca85d0d4c254",
+      "approvedSha256": "aba1c661dd17d2e6920b070ab8ce6876cea3c015345541db00e3ca85d0d4c254"
+    },
+    {
+      "mode": "recovery",
+      "width": 1440,
+      "height": 900,
+      "identical": true,
+      "sha256": "dba720926bb05eb3f0c553430ac13cbed1796e48bdfe906543688a65c43b0b41",
+      "approvedSha256": "dba720926bb05eb3f0c553430ac13cbed1796e48bdfe906543688a65c43b0b41"
+    },
+    {
+      "mode": "login",
+      "width": 1280,
+      "height": 800,
+      "identical": true,
+      "sha256": "70f78f26086cce906387fdd8857c5f65b6638e1b618f013fb85defa549f58d1e",
+      "approvedSha256": "70f78f26086cce906387fdd8857c5f65b6638e1b618f013fb85defa549f58d1e"
+    },
+    {
+      "mode": "recovery",
+      "width": 1280,
+      "height": 800,
+      "identical": true,
+      "sha256": "effd662ad8bb080d462cc5a57dda07454d2351681ad6f5a40a0153272bac1892",
+      "approvedSha256": "effd662ad8bb080d462cc5a57dda07454d2351681ad6f5a40a0153272bac1892"
+    },
+    {
+      "mode": "login",
+      "width": 768,
+      "height": 1024,
+      "identical": true,
+      "sha256": "7e7afcd3e573bc7bda08c6c3c9458b1ea4c30ce7101a065c830e7d398ac369b2",
+      "approvedSha256": "7e7afcd3e573bc7bda08c6c3c9458b1ea4c30ce7101a065c830e7d398ac369b2"
+    },
+    {
+      "mode": "recovery",
+      "width": 768,
+      "height": 1024,
+      "identical": true,
+      "sha256": "8854a4c12320ffb7ed8a144080cc5b074ec6ad5d9c5d1dd92336736d017b6b53",
+      "approvedSha256": "8854a4c12320ffb7ed8a144080cc5b074ec6ad5d9c5d1dd92336736d017b6b53"
+    },
+    {
+      "mode": "login",
+      "width": 390,
+      "height": 844,
+      "identical": true,
+      "sha256": "fd425a675a9e04ee37ea5c0240e98ce135b59871d41173917836bcafe92f1361",
+      "approvedSha256": "fd425a675a9e04ee37ea5c0240e98ce135b59871d41173917836bcafe92f1361"
+    },
+    {
+      "mode": "recovery",
+      "width": 390,
+      "height": 844,
+      "identical": true,
+      "sha256": "bc225ad0fa8aaf2800baf837e7d446e0583e3681b12bf6935446338910a9c0f7",
+      "approvedSha256": "bc225ad0fa8aaf2800baf837e7d446e0583e3681b12bf6935446338910a9c0f7"
+    }
+  ],
+  "landing": [
+    {
+      "width": 1440,
+      "identicalBytes": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "accepted": true,
+      "sha256": "44ef5711386b36decc6b4125e8317659e5beb147849fd63597d22ac889b89185",
+      "approvedSha256": "44ef5711386b36decc6b4125e8317659e5beb147849fd63597d22ac889b89185"
+    },
+    {
+      "width": 900,
+      "identicalBytes": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "accepted": true,
+      "sha256": "10267955bf0acc1f821367d83f63cb1440fe5087ede744c14884aabf266fb33a",
+      "approvedSha256": "10267955bf0acc1f821367d83f63cb1440fe5087ede744c14884aabf266fb33a"
+    },
+    {
+      "width": 375,
+      "identicalBytes": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "accepted": true,
+      "sha256": "12570170963b5c58ff4712ed5bce3a4edf15f645e734d80faff4434b49a7f2d8",
+      "approvedSha256": "12570170963b5c58ff4712ed5bce3a4edf15f645e734d80faff4434b49a7f2d8"
+    }
+  ],
+  "errors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "limitations": [
+    "Chrome with viewport/touch emulation. Real devices, Safari, Firefox and screen readers remain pending.",
+    "Axe inconclusive color-contrast nodes require manual review; no rule is suppressed. Existing favicon 404 remains outside scope."
+  ],
+  "coexistence": {
+    "before": {
+      "radius": "999px",
+      "height": 47,
+      "size": "14px"
+    },
+    "after": {
+      "radius": "999px",
+      "height": 47,
+      "size": "14px"
+    },
+    "controls": {
+      "legacy": {
+        "button": {
+          "radius": "999px",
+          "height": 47
+        },
+        "badge": {
+          "radius": "50px",
+          "fontSize": "8px",
+          "background": "rgb(247, 236, 220)"
+        }
+      },
+      "official": {
+        "button": {
+          "radius": "6px",
+          "height": 36
+        },
+        "badge": {
+          "radius": "4px",
+          "fontSize": "12px",
+          "background": "rgb(248, 238, 220)"
+        }
+      }
+    },
+    "image": {
+      "identicalBytes": false,
+      "dimensionsMatch": true,
+      "changedPixels": 2,
+      "maxChannelDelta": 1,
+      "accepted": true
+    }
+  }
+}

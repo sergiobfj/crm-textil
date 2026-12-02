@@ -14,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -217,17 +217,27 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-
-# Frontend - Node.js / React / Vite
+# Frontend dependencies and generated caches (dist/ and *.log are also covered above)
 node_modules/
 dist/
 .vite/
+/frontend/.vite/
+/frontend/.vite-temp/
+/frontend/coverage/
 
-# Variáveis de ambiente
+# Environment variables: only the example file is versioned
 .env.*
 !.env.example
 
-# Logs
+# Package manager logs
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+
+# Local pilot history and redundant captures; curated evidence stays versioned
+/docs/brand-pilot/evidence/*.png
+/docs/brand-pilot/evidence/validation.json
+/docs/brand-pilot/evidence/production.json
+/docs/brand-pilot/evidence/01.1/landing-*.png
+/docs/brand-pilot/evidence/01.1/login-notice-*.png
+/docs/brand-pilot/evidence/01.1/recovery-unavailable-*.png

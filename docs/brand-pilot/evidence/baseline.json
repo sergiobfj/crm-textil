@@ -1,0 +1,254 @@
+[
+  {
+    "name": "login",
+    "width": 1440,
+    "url": "http://127.0.0.1:5173/login",
+    "sha256": "f30ced5e1ea6ca113f60d7a858125755adef7b3cc42d0bf58fa6c280893236be",
+    "overflow": false,
+    "height": 976,
+    "fields": [
+      {
+        "name": "email",
+        "type": "email",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "username"
+      },
+      {
+        "name": "password",
+        "type": "password",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "current-password"
+      }
+    ],
+    "selected": "Entrar",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "name": "signup",
+    "width": 1440,
+    "url": "http://127.0.0.1:5173/login?modo=cadastro",
+    "sha256": "7d01bbe14e5e13a4e5347e023fa88a22b8882c4887cd7801979da11e0319056a",
+    "overflow": false,
+    "height": 1313,
+    "fields": [
+      {
+        "name": "name",
+        "type": "text",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "name"
+      },
+      {
+        "name": "email",
+        "type": "email",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "email"
+      },
+      {
+        "name": "whatsapp",
+        "type": "tel",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "tel"
+      },
+      {
+        "name": "business",
+        "type": "select-one",
+        "required": true,
+        "autocomplete": ""
+      },
+      {
+        "name": "password",
+        "type": "password",
+        "required": true,
+        "minLength": 8,
+        "autocomplete": "new-password"
+      }
+    ],
+    "selected": "Criar conta",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "name": "landing",
+    "width": 1440,
+    "url": "http://127.0.0.1:5173/",
+    "sha256": "44ef5711386b36decc6b4125e8317659e5beb147849fd63597d22ac889b89185",
+    "overflow": false,
+    "height": 7290,
+    "fields": [],
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "name": "login",
+    "width": 900,
+    "url": "http://127.0.0.1:5173/login",
+    "sha256": "b309e3b569b22354402075a7e2fa5013f521f486ee94e454244281344d3915a8",
+    "overflow": false,
+    "height": 976,
+    "fields": [
+      {
+        "name": "email",
+        "type": "email",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "username"
+      },
+      {
+        "name": "password",
+        "type": "password",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "current-password"
+      }
+    ],
+    "selected": "Entrar",
+    "errors": []
+  },
+  {
+    "name": "signup",
+    "width": 900,
+    "url": "http://127.0.0.1:5173/login?modo=cadastro",
+    "sha256": "1674d6d2b1fc4476b5068939994451d99204af0bd4a317cec048d1d9526731f6",
+    "overflow": false,
+    "height": 1313,
+    "fields": [
+      {
+        "name": "name",
+        "type": "text",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "name"
+      },
+      {
+        "name": "email",
+        "type": "email",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "email"
+      },
+      {
+        "name": "whatsapp",
+        "type": "tel",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "tel"
+      },
+      {
+        "name": "business",
+        "type": "select-one",
+        "required": true,
+        "autocomplete": ""
+      },
+      {
+        "name": "password",
+        "type": "password",
+        "required": true,
+        "minLength": 8,
+        "autocomplete": "new-password"
+      }
+    ],
+    "selected": "Criar conta",
+    "errors": []
+  },
+  {
+    "name": "landing",
+    "width": 900,
+    "url": "http://127.0.0.1:5173/",
+    "sha256": "10267955bf0acc1f821367d83f63cb1440fe5087ede744c14884aabf266fb33a",
+    "overflow": false,
+    "height": 9177,
+    "fields": [],
+    "errors": []
+  },
+  {
+    "name": "login",
+    "width": 375,
+    "url": "http://127.0.0.1:5173/login",
+    "sha256": "ad7f989f849773f0553b732a45437b1d7ac64b7a40b5feb8694cc9aefc92862c",
+    "overflow": false,
+    "height": 900,
+    "fields": [
+      {
+        "name": "email",
+        "type": "email",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "username"
+      },
+      {
+        "name": "password",
+        "type": "password",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "current-password"
+      }
+    ],
+    "selected": "Entrar",
+    "errors": []
+  },
+  {
+    "name": "signup",
+    "width": 375,
+    "url": "http://127.0.0.1:5173/login?modo=cadastro",
+    "sha256": "6a6e6b476511ef94c6fefa56387dad144d212c8539f975d94dcd091795660ad4",
+    "overflow": false,
+    "height": 1222,
+    "fields": [
+      {
+        "name": "name",
+        "type": "text",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "name"
+      },
+      {
+        "name": "email",
+        "type": "email",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "email"
+      },
+      {
+        "name": "whatsapp",
+        "type": "tel",
+        "required": true,
+        "minLength": -1,
+        "autocomplete": "tel"
+      },
+      {
+        "name": "business",
+        "type": "select-one",
+        "required": true,
+        "autocomplete": ""
+      },
+      {
+        "name": "password",
+        "type": "password",
+        "required": true,
+        "minLength": 8,
+        "autocomplete": "new-password"
+      }
+    ],
+    "selected": "Criar conta",
+    "errors": []
+  },
+  {
+    "name": "landing",
+    "width": 375,
+    "url": "http://127.0.0.1:5173/",
+    "sha256": "12570170963b5c58ff4712ed5bce3a4edf15f645e734d80faff4434b49a7f2d8",
+    "overflow": false,
+    "height": 11018,
+    "fields": [],
+    "errors": []
+  }
+]

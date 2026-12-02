@@ -1,255 +1,156 @@
-/* ============================================================================
-   LOGIN / CADASTRO — FIO
-
-   Uma tela só, com dois modos:
-     /login                 → "Entrar"      (quem já tem conta)
-     /login?modo=cadastro   → "Criar conta" (primeira vez)
-
-   COMO ESTÁ ORGANIZADO:
-   1. IMPORTS
-   2. CONTEÚDO ........ textos de cada modo e opções do formulário (edite aqui)
-   3. PÁGINA .......... LoginPage
-   4. PEÇAS MENORES ... Field, PasswordField
-   ============================================================================ */
-
-/* ============================================================================
-   1. IMPORTS
-   ============================================================================ */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
-import { Container } from '../components/layout/Container'
+import { AuthWeave } from '../components/auth/AuthWeave'
+import fioLogo from '../assets/brand/fio-logo-principal.svg'
 
-/* ============================================================================
-   2. CONTEÚDO
-   ============================================================================ */
+const MODE_URL = { login: '/login', recovery: '/login?modo=recuperar' }
 
-// Mesmo número do rodapé da landing (LandingPage.jsx). Se mudar, mude nos dois.
-const WHATSAPP_NUMBER = '5581995718479'
-function whatsappLink(origem) {
-  const message = `Olá! Vim pelo site do Fio (${origem}) e quero saber mais sobre o sistema.`
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
-}
-
-// Textos de cada modo
-const COPY = {
-  login: {
-    eyebrow: 'ACESSO À PLATAFORMA',
-    title: (
-      <>
-        Boas-vindas <em>de volta.</em>
-      </>
-    ),
-    text: 'Entre para acompanhar clientes, estoque, produção e financeiro.',
-    submit: 'Entrar',
-    whatsappOrigin: 'login',
-  },
-  signup: {
-    eyebrow: 'PRIMEIRO ACESSO',
-    title: (
-      <>
-        Comece a organizar <em>sua operação.</em>
-      </>
-    ),
-    text: 'Crie sua conta e centralize clientes, vendas, estoque, produção e financeiro em um só lugar.',
-    submit: 'Criar conta',
-    whatsappOrigin: 'cadastro',
-  },
-}
-
-// Opções do campo "Tipo de negócio" (as mesmas da seção "Para quem é")
-const businessTypes = ['Lojista', 'Atacadista', 'Confecção', 'Pequena operação']
-
-// Endereço de cada modo (usado para manter a URL certa ao trocar de aba)
-const MODE_URL = {
-  login: '/login',
-  signup: '/login?modo=cadastro',
-}
-
-// Abre no modo certo conforme o endereço
-function getInitialMode() {
-  if (typeof window === 'undefined') return 'login'
-  return new URLSearchParams(window.location.search).get('modo') === 'cadastro'
-    ? 'signup'
+function getMode() {
+  return new URLSearchParams(window.location.search).get('modo') === 'recuperar'
+    ? 'recovery'
     : 'login'
 }
 
-/* ============================================================================
-   3. PÁGINA
-   ============================================================================ */
-export function LoginPage() {
-  const [mode, setMode] = useState(getInitialMode)
-  const [showNotice, setShowNotice] = useState(false)
-  const isSignup = mode === 'signup'
-  const copy = COPY[mode]
+function whatsappLink() {
+  const message = 'Olá! Vim pelo site do Fio (login) e quero saber mais sobre o sistema.'
+  return `https://wa.me/5581995718479?text=${encodeURIComponent(message)}`
+}
 
-  function changeMode(next) {
-    setMode(next)
+export function LoginPage() {
+  const [mode, setMode] = useState(getMode)
+  const [showNotice, setShowNotice] = useState(false)
+  const titleRef = useRef(null)
+  const previousMode = useRef(mode)
+  const isRecovery = mode === 'recovery'
+
+  useEffect(() => {
+    // Compatibilidade de URL, sem tratar a remoção visual como controle de segurança.
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('modo') === 'cadastro') {
+      url.searchParams.delete('modo')
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+    }
+
+    function handlePopState() {
+      setMode(getMode())
+      setShowNotice(false)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    if (previousMode.current !== mode) {
+      titleRef.current?.focus()
+      previousMode.current = mode
+    }
+  }, [mode])
+
+  function changeMode(event, next) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
     setShowNotice(false)
-    window.history.replaceState(null, '', MODE_URL[next])
+    setMode(next)
+    window.history.pushState(null, '', MODE_URL[next])
   }
 
   function handleSubmit(event) {
     event.preventDefault()
-
-    // TODO: conectar ao backend.
-    //   mode === 'login'  → autenticar com e-mail e senha
-    //   mode === 'signup' → criar a conta com os campos do formulário
-    // Dados do formulário: new FormData(event.currentTarget)
-    //
-    // Enquanto o acesso não está conectado, avisa o cliente e oferece o WhatsApp.
+    // Piloto visual: não autentica, não envia e-mail e não consulta a existência da conta.
     setShowNotice(true)
   }
 
   return (
     <main className="login-page">
-      <Container>
-        <a className="brand" href="/">
-          f<span>i</span>o
-        </a>
+      <section className="auth-access" aria-labelledby="auth-title">
+        <div className="auth-content">
+          <a className="auth-brand" href="/" aria-label="Fio, página inicial">
+            <img src={fioLogo} width="51" height="50" alt="Fio" />
+          </a>
 
-        <div className="login-card">
-          {/* Abas: Entrar | Criar conta */}
-          <div className="login-tabs" role="tablist" aria-label="Acesso ao Fio">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isSignup}
-              onClick={() => changeMode('login')}
-            >
-              Entrar
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isSignup}
-              onClick={() => changeMode('signup')}
-            >
-              Criar conta
-            </button>
+          <div className="auth-heading">
+            <h1 id="auth-title" ref={titleRef} tabIndex={-1}>
+              {isRecovery ? <>Recuperar<br />meu acesso.</> : 'Entrar no FIO.'}
+            </h1>
+            <p>
+              {isRecovery
+                ? 'Informe o e-mail que você usa para acessar sua empresa.'
+                : 'Acesse com seu e-mail corporativo.'}
+            </p>
           </div>
 
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h1>{copy.title}</h1>
-          <p>{copy.text}</p>
+          <form className="auth-form" key={mode} onSubmit={handleSubmit} aria-labelledby="auth-title">
+            <div className="auth-field">
+              <label htmlFor="email">E-mail</label>
+              <input id="email" name="email" type="email" autoComplete={isRecovery ? 'email' : 'username'} required />
+            </div>
 
-          {/* `key` faz o formulário recomeçar limpo ao trocar de aba */}
-          <form className="login-form" key={mode} onSubmit={handleSubmit}>
-            {isSignup && (
-              <Field
-                id="name"
-                name="name"
-                label="Seu nome"
-                autoComplete="name"
-                required
-              />
-            )}
+            {!isRecovery && <PasswordField />}
 
-            <Field
-              id="email"
-              name="email"
-              label="E-mail"
-              type="email"
-              placeholder="voce@empresa.com"
-              autoComplete={isSignup ? 'email' : 'username'}
-              required
-            />
-
-            {isSignup && (
-              <>
-                <Field
-                  id="whatsapp"
-                  name="whatsapp"
-                  label="WhatsApp"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="(81) 99999-9999"
-                  required
-                />
-
-                <div className="field">
-                  <label htmlFor="business">Tipo de negócio</label>
-                  <select id="business" name="business" defaultValue="" required>
-                    <option value="" disabled>
-                      Selecione
-                    </option>
-                    {businessTypes.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            )}
-
-            <PasswordField
-              id="password"
-              name="password"
-              label="Senha"
-              autoComplete={isSignup ? 'new-password' : 'current-password'}
-              minLength={isSignup ? 8 : undefined}
-              hint={isSignup ? 'Mínimo de 8 caracteres.' : undefined}
-            />
-
-            <button type="submit" className="button button--primary">
-              {copy.submit} <ArrowRight size={16} />
+            <button className="auth-submit" type="submit">
+              {isRecovery ? 'Solicitar recuperação' : 'Entrar'}
+              <ArrowRight size={18} aria-hidden="true" />
             </button>
           </form>
 
-          {/* Aviso enquanto o login/cadastro não estiver conectado (ver TODO acima) */}
           {showNotice && (
-            <p className="login-notice" role="status">
-              Estamos liberando o acesso à plataforma aos poucos.{' '}
-              <a href={whatsappLink(copy.whatsappOrigin)} target="_blank" rel="noreferrer">
-                Fale com a gente no WhatsApp
-              </a>{' '}
-              e avisamos você.
+            <p className={`auth-notice${isRecovery ? ' auth-notice--unavailable' : ''}`} role="status">
+              {isRecovery ? (
+                'A recuperação de acesso ainda não está disponível. Procure o administrador da sua empresa.'
+              ) : (
+                <>
+                  Estamos liberando o acesso à plataforma aos poucos.{' '}
+                  <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">Fale com a gente no WhatsApp</a>{' '}
+                  e avisamos você.
+                </>
+              )}
             </p>
           )}
 
-          <a href="/">
-            <ArrowLeft size={14} /> Voltar para o site
+          <a
+            className="auth-mode-link"
+            href={MODE_URL[isRecovery ? 'login' : 'recovery']}
+            onClick={(event) => changeMode(event, isRecovery ? 'login' : 'recovery')}
+          >
+            {isRecovery && <ArrowLeft size={16} aria-hidden="true" />}
+            {isRecovery ? 'Voltar para entrar' : 'Recuperar meu acesso'}
           </a>
         </div>
-      </Container>
+
+        <div className="auth-credit">
+          <a href="https://seccolab.com.br" target="_blank" rel="noopener noreferrer">
+            Criado por <span>SECCO</span>
+          </a>
+        </div>
+      </section>
+
+      <aside className="auth-expression" aria-label="Entre linhas, expressão visual do FIO">
+        <h2><span>Entre</span><span>linhas.</span></h2>
+        <AuthWeave />
+      </aside>
     </main>
   )
 }
 
-/* ============================================================================
-   4. PEÇAS MENORES
-   ============================================================================ */
-
-// Campo de texto com rótulo
-function Field({ id, label, ...inputProps }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} {...inputProps} />
-    </div>
-  )
-}
-
-// Campo de senha com botão para mostrar/ocultar
-function PasswordField({ id, label, hint, ...inputProps }) {
+function PasswordField() {
   const [visible, setVisible] = useState(false)
 
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <div className="password-field">
-        <input id={id} type={visible ? 'text' : 'password'} required {...inputProps} />
+    <div className="auth-field">
+      <label htmlFor="password">Senha</label>
+      <div className="auth-password">
+        <input id="password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required />
         <button
           type="button"
-          className="password-toggle"
+          className="auth-password-toggle"
           onClick={() => setVisible(!visible)}
           aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
+          aria-pressed={visible}
+          aria-controls="password"
         >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
         </button>
       </div>
-      {hint && <small className="field-hint">{hint}</small>}
     </div>
   )
 }

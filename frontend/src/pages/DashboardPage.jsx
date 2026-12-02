@@ -19,6 +19,12 @@ import {
   UsersRound,
   X,
 } from 'lucide-react'
+// Estilos globais do dashboard demonstrativo. Ficam aqui, e não em main.jsx,
+// para não alcançarem Landing, Login e Design System.
+import '../styles/dashboard.css'
+import '../styles/dashboard-interactions.css'
+import '../styles/dashboard-modules.css'
+import '../styles/dashboard-demo.css'
 
 const STORAGE_KEY = 'fio-dashboard-demo-orders'
 const RESOURCE_STORAGE_KEY = 'fio-dashboard-demo-resources'
@@ -287,6 +293,7 @@ export function DashboardPage() {
         </header>
 
         <div className="dashboard-main">
+          <p className="dashboard-demo-note" role="note"><strong>Demonstração.</strong> Os dados são fictícios, ficam salvos apenas neste navegador e não estão integrados ao backend.</p>
           {notice && <div className="dashboard-notice" role="status"><span>✓</span>{notice}<button type="button" onClick={() => setNotice('')} aria-label="Fechar aviso"><X size={15} /></button></div>}
 
           {activeItem === 'Visão geral' ? <>
