@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDownRight,
   ArrowRight,
@@ -106,6 +106,8 @@ function loadDemoResources() {
 }
 
 export function DashboardPage() {
+  // Estado temporário da demonstração. Quando a API entrar, mantenha a mesma
+  // interface e troque apenas os carregamentos e salvamentos abaixo.
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [activeItem, setActiveItem] = useState('Visão geral')
   const [isOrderOpen, setIsOrderOpen] = useState(false)
@@ -114,10 +116,12 @@ export function DashboardPage() {
   const [orders, setOrders] = useState(loadDemoOrders)
   const [activityFeed, setActivityFeed] = useState(activities)
   const [search, setSearch] = useState('')
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [resourceDialog, setResourceDialog] = useState(null)
   const [resources, setResources] = useState(loadDemoResources)
   const [orderClient, setOrderClient] = useState('')
+  const menuButtonRef = useRef(null)
 
   const selectedPeriod = periodOptions[period]
   const orderTotal = orders.reduce((total, order) => total + order.value, 0)
@@ -154,9 +158,33 @@ export function DashboardPage() {
     window.localStorage.setItem(RESOURCE_STORAGE_KEY, JSON.stringify(resources))
   }, [resources])
 
+  // Fecha sobreposições pelo teclado. O menu devolve o foco ao botão que o abriu.
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key !== 'Escape') return
+
+      if (isMenuOpen) {
+        setIsMenuOpen(false)
+        menuButtonRef.current?.focus()
+      }
+
+      setIsMobileSearchOpen(false)
+      setIsNotificationsOpen(false)
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isMenuOpen])
+
   function selectNavigation(label) {
     setActiveItem(label)
     setIsMenuOpen(false)
+  }
+
+  function selectSearchItem(item) {
+    setSearch('')
+    setIsMobileSearchOpen(false)
+    setNotice(`${item.label} selecionado(a) · ${item.type}.`)
   }
 
   function openOrder(client = '') {
@@ -224,12 +252,14 @@ export function DashboardPage() {
 
   return (
     <main className="dashboard-page">
+      {isMenuOpen && <button className="dashboard-menu-backdrop" type="button" aria-label="Fechar navegação" onClick={() => setIsMenuOpen(false)} />}
+
       <aside className={`dashboard-sidebar ${isMenuOpen ? 'is-open' : ''}`}>
         <a className="dashboard-brand" href="/">
           f<span>i</span>o
         </a>
 
-        <nav className="dashboard-nav" aria-label="Navegação do sistema">
+        <nav id="dashboard-navigation" className="dashboard-nav" aria-label="Navegação do sistema">
           <p>GESTÃO</p>
           {navigation.map(([Icon, label]) => (
             <button
@@ -265,7 +295,7 @@ export function DashboardPage() {
 
       <section className="dashboard-content">
         <header className="dashboard-topbar">
-          <button className="dashboard-menu-button" type="button" onClick={() => setIsMenuOpen(!isMenuOpen)} aria-label="Abrir menu">
+          <button ref={menuButtonRef} className="dashboard-menu-button" type="button" onClick={() => setIsMenuOpen(!isMenuOpen)} aria-label={isMenuOpen ? 'Fechar menu' : 'Abrir menu'} aria-expanded={isMenuOpen} aria-controls="dashboard-navigation">
             {isMenuOpen ? <X /> : <Menu />}
           </button>
           <div className="dashboard-search-wrap">
@@ -274,9 +304,12 @@ export function DashboardPage() {
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar clientes, pedidos ou produtos" />
               <kbd>⌘ K</kbd>
             </label>
-            {search && <div className="search-results">{searchResults.length ? searchResults.map((item) => <button key={item.label} type="button" onClick={() => { setSearch(''); setNotice(`${item.label} selecionado(a) — ${item.type}.`) }}><span>{item.label}</span><small>{item.type}</small></button>) : <p>Nenhum resultado encontrado.</p>}</div>}
+            {search && <SearchResults items={searchResults} onSelect={selectSearchItem} />}
           </div>
           <div className="topbar-actions">
+            <button className="dashboard-mobile-search-button" type="button" aria-label="Buscar no sistema" onClick={() => setIsMobileSearchOpen(true)}>
+              <Search size={19} />
+            </button>
             <div className="notification-wrap">
             <button className="notification-button" type="button" onClick={() => setIsNotificationsOpen(!isNotificationsOpen)} aria-label="Notificações">
               <Bell size={19} />
@@ -352,8 +385,38 @@ export function DashboardPage() {
 
       {isOrderOpen && <OrderDialog onClose={() => { setIsOrderOpen(false); setOrderClient('') }} onSubmit={submitOrder} defaultClient={orderClient} clients={[...resources.Clientes.map((item) => item.name), ...moduleRecords.Clientes.map((item) => item[0])]} products={productCatalog} />}
       {resourceDialog && <ResourceDialog type={resourceDialog} onClose={() => setResourceDialog(null)} onSubmit={submitResource} />}
+      {isMobileSearchOpen && <MobileSearchDialog query={search} results={searchResults} onClose={() => setIsMobileSearchOpen(false)} onQueryChange={setSearch} onSelect={selectSearchItem} />}
     </main>
   )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Busca: a mesma fonte de resultados atende desktop e celular.              */
+/* -------------------------------------------------------------------------- */
+
+function SearchResults({ items, onSelect }) {
+  if (!items.length) return <div className="search-results"><p>Nenhum resultado encontrado.</p></div>
+
+  return <div className="search-results">
+    {items.map((item) => <button key={item.label} type="button" onClick={() => onSelect(item)}><span>{item.label}</span><small>{item.type}</small></button>)}
+  </div>
+}
+
+function MobileSearchDialog({ query, results, onClose, onQueryChange, onSelect }) {
+  return <section className="dashboard-mobile-search" role="dialog" aria-modal="true" aria-labelledby="mobile-search-title">
+    <div className="dashboard-mobile-search__header">
+      <h2 id="mobile-search-title">Buscar no sistema</h2>
+      <button type="button" aria-label="Fechar busca" onClick={onClose}><X size={20} /></button>
+    </div>
+
+    <label className="dashboard-mobile-search__field">
+      <Search size={18} aria-hidden="true" />
+      <input autoFocus value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Clientes, pedidos ou produtos" />
+    </label>
+
+    {query && <SearchResults items={results} onSelect={onSelect} />}
+    {!query && <p className="dashboard-mobile-search__hint">Digite para localizar clientes, pedidos, produtos ou insumos.</p>}
+  </section>
 }
 
 const moduleRecords = {
@@ -387,20 +450,45 @@ const productionColumns = [
 function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder, onOpenResource, onNotice }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('Todos')
+  const [selectedOrder, setSelectedOrder] = useState(null)
   const normalizedQuery = query.trim().toLowerCase()
   const filterRows = (rows) => rows.filter((row) => row.join(' ').toLowerCase().includes(normalizedQuery))
 
   if (module === 'Pedidos') {
+    /*
+     * Contrato temporário de pedido.
+     * A integração deve entregar estes campos com IDs estáveis, valores numéricos
+     * e datas ISO. A formatação continua na interface, não no backend.
+     */
     const baseOrders = [
-      ['#1048', 'Loja Mimo', '16 set', 'R$ 1.850', 'Pago'],
-      ['#1047', 'Boutique Solar', '15 set', 'R$ 2.120', 'A receber'],
-      ['#1046', 'Moda Viva', '14 set', 'R$ 2.450', 'Em produção'],
+      { id: '#1048', client: 'Loja Mimo', date: '16 set', value: 1850, status: 'Pago', product: 'Vestido Aurora', quantity: 8 },
+      { id: '#1047', client: 'Boutique Solar', date: '15 set', value: 2120, status: 'A receber', product: 'Conjunto Lume', quantity: 10 },
+      { id: '#1046', client: 'Moda Viva', date: '14 set', value: 2450, status: 'Em produção', product: 'Blusa Íris', quantity: 20 },
     ]
-    const createdOrders = orders.map((order) => [order.id, order.client, 'Hoje', formatCurrency(order.value), 'Novo'])
-    const rows = filterRows([...createdOrders, ...baseOrders]).filter((row) => status === 'Todos' || row[4] === status)
+    const createdOrders = orders.map((order) => ({ ...order, date: 'Hoje', status: 'Novo' }))
+    const allOrders = [...createdOrders, ...baseOrders]
+    const visibleOrders = allOrders
+      .filter((order) => Object.values(order).join(' ').toLowerCase().includes(normalizedQuery))
+      .filter((order) => status === 'Todos' || order.status === status)
+    const visibleValue = visibleOrders.reduce((total, order) => total + order.value, 0)
+    const pendingOrders = visibleOrders.filter((order) => order.status !== 'Pago').length
+
     return <ModuleShell eyebrow="VENDAS" title="Pedidos" description="Acompanhe cada venda do orçamento à entrega." action="Novo pedido" onAction={onNewOrder}>
       <ModuleControls query={query} setQuery={setQuery} status={status} setStatus={setStatus} options={['Todos', 'Novo', 'Pago', 'A receber', 'Em produção']} />
-      <article className="module-card"><div className="module-table"><div className="module-row module-row--head"><span>Pedido</span><span>Cliente</span><span>Data</span><span>Valor</span><span>Status</span></div>{rows.length ? rows.map((row) => <div className="module-row" key={row[0]}><b>{row[0]}</b><span>{row[1]}</span><span>{row[2]}</span><strong>{row[3]}</strong><em className={`module-status module-status--${row[4].replaceAll(' ', '-').toLowerCase()}`}>{row[4]}</em></div>) : <EmptyState text="Nenhum pedido encontrado com estes filtros." />}</div></article>
+      <section className="order-summary" aria-label="Resumo dos pedidos filtrados">
+        <article><span>Pedidos encontrados</span><strong>{visibleOrders.length}</strong></article>
+        <article><span>Valor no período</span><strong>{formatCurrency(visibleValue)}</strong></article>
+        <article><span>Precisam de acompanhamento</span><strong>{pendingOrders}</strong></article>
+      </section>
+      <article className="module-card module-card--orders">
+        <div className="module-table">
+          <div className="module-row module-row--head"><span>Pedido e cliente</span><span>Data</span><span>Valor</span><span>Status</span></div>
+          {visibleOrders.length
+            ? visibleOrders.map((order) => <OrderRow key={order.id} order={order} onSelect={setSelectedOrder} />)
+            : <EmptyState text="Nenhum pedido encontrado com estes filtros." />}
+        </div>
+      </article>
+      {selectedOrder && <OrderDetailsDialog order={selectedOrder} onClose={() => setSelectedOrder(null)} />}
     </ModuleShell>
   }
 
@@ -438,6 +526,43 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
     <div className="finance-summary"><article><p>A receber</p><strong>R$ 12.450</strong><span>7 próximos dias</span></article><article><p>Disponível hoje</p><strong>R$ 8.720</strong><span>Conta principal</span></article><article><p>Despesas previstas</p><strong>R$ 3.180</strong><span>Até 23 set</span></article></div>
     <article className="module-card"><div className="module-card-heading"><div><p>PRÓXIMOS RECEBIMENTOS</p><h2>Contas a receber</h2></div><button type="button" className="card-link" onClick={() => onNotice('Filtros financeiros serão alimentados pelos lançamentos reais.')}>Ver relatório <ArrowRight size={14} /></button></div><div className="module-table"><div className="module-row module-row--head"><span>Cliente</span><span>Vencimento</span><span>Origem</span><span>Valor</span><span>Status</span></div>{[['Loja Mimo', 'Hoje', 'Pedido #1048', 'R$ 1.850', 'A receber'], ['Boutique Solar', 'Amanhã', 'Pedido #1047', 'R$ 2.120', 'A receber'], ['Moda Viva', '18 set', 'Pedido #1046', 'R$ 2.450', 'A receber']].map((row) => <div className="module-row" key={row[0]}><b>{row[0]}</b>{row.slice(1, 4).map((cell) => <span key={cell}>{cell}</span>)}<em className="module-status module-status--a-receber">{row[4]}</em></div>)}</div></article>
   </ModuleShell>
+}
+
+/* -------------------------------------------------------------------------- */
+/* Pedidos: linha reutilizável e detalhe local.                                */
+/* -------------------------------------------------------------------------- */
+
+function OrderRow({ order, onSelect }) {
+  const tone = order.status.replaceAll(' ', '-').toLowerCase()
+
+  return <button className="module-row order-row" type="button" onClick={() => onSelect(order)} aria-label={`Abrir detalhes do pedido ${order.id}`}>
+    <span className="order-identity" data-label="Pedido e cliente"><b>{order.id}</b><small>{order.client}</small></span>
+    <span data-label="Data">{order.date}</span>
+    <strong data-label="Valor">{formatCurrency(order.value)}</strong>
+    <em data-label="Status" className={`module-status module-status--${tone}`}>{order.status}</em>
+  </button>
+}
+
+function OrderDetailsDialog({ order, onClose }) {
+  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}>
+    <section className="dashboard-dialog order-details-dialog" role="dialog" aria-modal="true" aria-labelledby="order-details-title" onMouseDown={(event) => event.stopPropagation()}>
+      <button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar detalhes"><X size={19} /></button>
+      <p>DETALHES DO PEDIDO</p>
+      <h2 id="order-details-title">{order.id}</h2>
+      <span>Prévia local para validar a experiência. Ao integrar, estes dados virão do endpoint de pedidos.</span>
+
+      <dl className="order-details-list">
+        <div><dt>Cliente</dt><dd>{order.client}</dd></div>
+        <div><dt>Status</dt><dd><em className={`module-status module-status--${order.status.replaceAll(' ', '-').toLowerCase()}`}>{order.status}</em></dd></div>
+        <div><dt>Produto</dt><dd>{order.product || 'Produto não informado'}</dd></div>
+        <div><dt>Quantidade</dt><dd>{order.quantity || 0} unidade(s)</dd></div>
+        <div><dt>Data</dt><dd>{order.date}</dd></div>
+        <div><dt>Valor</dt><dd>{formatCurrency(order.value)}</dd></div>
+      </dl>
+
+      <button className="new-order-button" type="button" onClick={onClose}>Voltar para pedidos</button>
+    </section>
+  </div>
 }
 
 function ModuleShell({ eyebrow, title, description, action, onAction, children }) {

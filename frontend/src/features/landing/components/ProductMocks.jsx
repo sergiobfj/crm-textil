@@ -77,7 +77,7 @@ function lotsForStage(index) {
 /* ---------- Dashboard (tela "Visão geral") ---------- */
 export function MiniDashboard() {
   return (
-    <div className="app-frame hero-frame" aria-label="Prévia do dashboard do Fio">
+    <div className="app-frame hero-frame" aria-label="Prévia do dashboard do  ">
       <AppTop title="Visão geral" />
 
       <div className="app-body dashboard-body">
