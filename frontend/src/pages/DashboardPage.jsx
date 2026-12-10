@@ -61,14 +61,10 @@ const activities = [
   ['Novo cliente: Loja Solar', 'há 2 h', 'customer'],
 ]
 
-const searchableItems = [
-  { label: 'Loja Mimo', type: 'Cliente' },
-  { label: 'Boutique Solar', type: 'Cliente' },
-  { label: 'Moda Viva', type: 'Cliente' },
-  { label: 'Vestido Aurora', type: 'Produto' },
-  { label: 'Conjunto Lume', type: 'Produto' },
-  { label: 'Tecido Linho Natural', type: 'Insumo' },
-  { label: 'Pedido #1048', type: 'Pedido' },
+const baseOrders = [
+  { id: '#1048', client: 'Loja Mimo', date: '16 set', value: 1850, status: 'Pago', product: 'Vestido Aurora', quantity: 8 },
+  { id: '#1047', client: 'Boutique Solar', date: '15 set', value: 2120, status: 'A receber', product: 'Conjunto Lume', quantity: 10 },
+  { id: '#1046', client: 'Moda Viva', date: '14 set', value: 2450, status: 'Em produção', product: 'Blusa Íris', quantity: 20 },
 ]
 
 const periodOptions = {
@@ -125,10 +121,6 @@ export function DashboardPage() {
 
   const selectedPeriod = periodOptions[period]
   const orderTotal = orders.reduce((total, order) => total + order.value, 0)
-  const searchResults = useMemo(
-    () => searchableItems.filter((item) => item.label.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 5),
-    [search],
-  )
   const dashboardMetrics = [
     { ...metrics[0], value: formatCurrency(4280 + orderTotal) },
     { ...metrics[1], value: formatCurrency(12450 + orderTotal) },
@@ -139,7 +131,9 @@ export function DashboardPage() {
       name: item.name,
       category: item.category,
       price: parseCurrency(item.price),
-      stock: Number(item.stock) || 0,
+      // Produtos cadastrados na demonstração também precisam refletir as
+      // vendas feitas nesta sessão, assim como os produtos de exemplo.
+      stock: Math.max(0, (Number(item.stock) || 0) - orders.filter((order) => order.product === item.name).reduce((total, order) => total + order.quantity, 0)),
     }))
     const defaults = moduleRecords.Produtos.map(([name, category, price, stock]) => ({
       name,
@@ -149,6 +143,16 @@ export function DashboardPage() {
     }))
     return [...created, ...defaults]
   }, [orders, resources.Produtos])
+  const allOrders = useMemo(() => [...orders.map((order) => ({ ...order, date: order.date || 'Hoje', status: order.status || 'Novo' })), ...baseOrders], [orders])
+  const searchResults = useMemo(() => {
+    const items = [
+      ...[...resources.Clientes.map((item) => item.name), ...moduleRecords.Clientes.map((item) => item[0])].map((label) => ({ label, type: 'Cliente' })),
+      ...productCatalog.map((item) => ({ label: item.name, type: 'Produto' })),
+      ...[...resources.Estoque.map((item) => item.name), ...moduleRecords.Estoque.map((item) => item[0])].map((label) => ({ label, type: 'Estoque' })),
+      ...allOrders.map((item) => ({ label: `Pedido ${item.id}`, type: 'Pedido' })),
+    ]
+    return items.filter((item) => item.label.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 5)
+  }, [allOrders, productCatalog, resources, search])
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders))
@@ -184,7 +188,8 @@ export function DashboardPage() {
   function selectSearchItem(item) {
     setSearch('')
     setIsMobileSearchOpen(false)
-    setNotice(`${item.label} selecionado(a) · ${item.type}.`)
+    selectNavigation(item.type === 'Estoque' ? 'Estoque' : `${item.type}s`)
+    setNotice(`${item.label} encontrado em ${item.type}s.`)
   }
 
   function openOrder(client = '') {
@@ -217,6 +222,8 @@ export function DashboardPage() {
       value,
       product,
       quantity,
+      date: 'Hoje',
+      status: 'A receber',
     }
 
     setOrders((currentOrders) => [order, ...currentOrders])
@@ -224,11 +231,6 @@ export function DashboardPage() {
       [`Pedido ${order.id} criado para ${client}`, 'agora', 'payment'],
       ...currentFeed,
     ])
-    setResources((current) => ({
-      ...current,
-      Produtos: current.Produtos.map((item) => item.name === product ? { ...item, stock: Math.max(0, Number(item.stock) - quantity) } : item),
-      Estoque: current.Estoque.map((item) => item.name === product ? { ...item, amount: `${Math.max(0, Number(String(item.amount).replace(/\D/g, '')) - quantity)} un.` } : item),
-    }))
     setIsOrderOpen(false)
     setOrderClient('')
     setNotice(`${order.id} criado para ${client}. Os dados ficam salvos neste navegador até a API entrar.`)
@@ -244,6 +246,7 @@ export function DashboardPage() {
       if (type === 'Produtos') {
         next.Estoque = [{ id: `estoque-${Date.now()}`, name: entry.name, category: 'Produtos acabados', amount: `${entry.stock} un.`, minimum: '0 un.' }, ...current.Estoque]
       }
+      if (type === 'Financeiro') next.Financeiro[0] = { ...next.Financeiro[0], amount: String(parseCurrency(entry.amount)), status: 'A receber' }
       return next
     })
     setResourceDialog(null)
@@ -379,7 +382,7 @@ export function DashboardPage() {
             <article className="dashboard-card activity-card"><div className="card-heading"><div><p>EM TEMPO REAL</p><h2>Atividade recente</h2></div><ClipboardList size={19} /></div><div className="activity-list">{activityFeed.slice(0, 4).map(([text, time, type]) => <div key={`${text}-${time}`}><span className={`activity-icon activity-icon--${type}`}>✦</span><p>{text}<small>{time}</small></p></div>)}</div></article>
             <article className="dashboard-card calendar-card"><div><p>ORGANIZAÇÃO</p><h2>Seu dia em ordem.</h2><span>Você tem <b>4 tarefas</b> e <b>2 entregas</b> para acompanhar hoje.</span><button type="button" onClick={() => setNotice('Agenda demonstrativa. Ela será conectada ao módulo de pedidos e produção.')}>Abrir agenda <CalendarDays size={16} /></button></div><div className="calendar-art"><i /><i /><i /><i /><i /><i /><i /></div></article>
           </section>
-          </> : <ModuleWorkspace module={activeItem} orders={orders} resources={resources} productCatalog={productCatalog} onNewOrder={openOrder} onOpenResource={setResourceDialog} onNotice={setNotice} />}
+          </> : <ModuleWorkspace module={activeItem} orders={allOrders} resources={resources} productCatalog={productCatalog} onNewOrder={openOrder} onOpenResource={setResourceDialog} onNotice={setNotice} />}
         </div>
       </section>
 
@@ -441,16 +444,19 @@ const moduleRecords = {
 }
 
 const productionColumns = [
-  ['Corte', ['Lote #0254', 'Saia Brisa · 24 peças'], ['Lote #0256', 'Vestido Nara · 16 peças']],
+  ['A enviar', ['Lote #0254', 'Saia Brisa · 24 peças']],
+  ['Enviado', ['Lote #0256', 'Vestido Nara · 16 peças']],
   ['Em costura', ['Lote #0251', 'Vestido Aurora · 32 peças'], ['Lote #0253', 'Blusa Íris · 48 peças']],
-  ['Revisão', ['Lote #0248', 'Conjunto Lume · 20 peças']],
-  ['Pronto', ['Lote #0244', 'Blusa Íris · 48 peças']],
+  ['Pronto para coleta', ['Lote #0248', 'Conjunto Lume · 20 peças']],
+  ['Conferência', ['Lote #0244', 'Blusa Íris · 48 peças']],
+  ['Concluído'],
 ]
 
 function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder, onOpenResource, onNotice }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('Todos')
   const [selectedOrder, setSelectedOrder] = useState(null)
+  const [selectedLot, setSelectedLot] = useState(null)
   const normalizedQuery = query.trim().toLowerCase()
   const filterRows = (rows) => rows.filter((row) => row.join(' ').toLowerCase().includes(normalizedQuery))
 
@@ -460,14 +466,7 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
      * A integração deve entregar estes campos com IDs estáveis, valores numéricos
      * e datas ISO. A formatação continua na interface, não no backend.
      */
-    const baseOrders = [
-      { id: '#1048', client: 'Loja Mimo', date: '16 set', value: 1850, status: 'Pago', product: 'Vestido Aurora', quantity: 8 },
-      { id: '#1047', client: 'Boutique Solar', date: '15 set', value: 2120, status: 'A receber', product: 'Conjunto Lume', quantity: 10 },
-      { id: '#1046', client: 'Moda Viva', date: '14 set', value: 2450, status: 'Em produção', product: 'Blusa Íris', quantity: 20 },
-    ]
-    const createdOrders = orders.map((order) => ({ ...order, date: 'Hoje', status: 'Novo' }))
-    const allOrders = [...createdOrders, ...baseOrders]
-    const visibleOrders = allOrders
+    const visibleOrders = orders
       .filter((order) => Object.values(order).join(' ').toLowerCase().includes(normalizedQuery))
       .filter((order) => status === 'Todos' || order.status === status)
     const visibleValue = visibleOrders.reduce((total, order) => total + order.value, 0)
@@ -503,7 +502,7 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
     const labels = module === 'Clientes' ? ['Cliente', 'Localização', 'Histórico', 'Total comprado', 'Ação'] : ['Produto', 'Categoria', 'Preço', 'Disponível']
     return <ModuleShell eyebrow={module === 'Clientes' ? 'RELACIONAMENTO' : 'CATÁLOGO'} title={module} description={module === 'Clientes' ? 'Tenha a história de compra de cada cliente à mão.' : 'Organize o catálogo e acompanhe o saldo dos seus produtos.'} action={module === 'Clientes' ? 'Novo cliente' : 'Novo produto'} onAction={() => onOpenResource(module)}>
       <ModuleControls query={query} setQuery={setQuery} />
-      <article className={`module-card ${module === 'Clientes' ? 'module-card--clients' : 'module-card--four'}`}><div className="module-table"><div className="module-row module-row--head">{labels.map((label) => <span key={label}>{label}</span>)}</div>{rows.map((row) => <div className="module-row" key={row[0]}><b>{row[0]}</b>{row.slice(1).map((cell) => <span key={cell}>{cell}</span>)}{module === 'Clientes' && <button className="client-order-button" type="button" onClick={() => onNewOrder(row[0])}>Criar pedido</button>}</div>)}</div></article>
+      <article className={`module-card ${module === 'Clientes' ? 'module-card--clients' : 'module-card--four'}`}><div className="module-table"><div className="module-row module-row--head">{labels.map((label) => <span key={label}>{label}</span>)}</div>{rows.length ? rows.map((row) => <div className="module-row" key={row[0]}><b>{row[0]}</b>{row.slice(1).map((cell) => <span key={cell}>{cell}</span>)}{module === 'Clientes' && <button className="client-order-button" type="button" onClick={() => onNewOrder(row[0])}>Criar pedido</button>}</div>) : <EmptyState text={`Nenhum ${module.toLowerCase().slice(0, -1)} encontrado.`} />}</div></article>
     </ModuleShell>
   }
 
@@ -518,13 +517,17 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
 
   if (module === 'Produção') {
     return <ModuleShell eyebrow="CHÃO DE FÁBRICA" title="Produção" description="Acompanhe o andamento dos lotes e priorize o que vence hoje." action="Novo lote" onAction={() => onOpenResource('Produção')}>
-      <div className="kanban-board">{productionColumns.map(([stage, ...lots]) => { const createdLots = resources.Produção.filter((item) => item.stage === stage).map((item) => [item.lot, `${item.product} · ${item.quantity} peças`]); const items = [...createdLots, ...lots]; return <section className="kanban-column" key={stage}><header><b>{stage}</b><span>{items.length}</span></header>{items.map(([lot, description]) => <button type="button" className="kanban-card" key={lot} onClick={() => onNotice(`${lot} selecionado. Ao integrar a API, aqui abrirá os detalhes do lote.`)}><strong>{lot}</strong><small>{description}</small><i>Ver detalhes →</i></button>)}</section> })}</div>
+      <div className="kanban-board">{productionColumns.map(([stage, ...lots]) => { const createdLots = resources.Produção.filter((item) => item.stage === stage).map((item) => [item.lot, `${item.product} · ${item.quantity} peças`]); const items = [...createdLots, ...lots]; return <section className="kanban-column" key={stage}><header><b>{stage}</b><span>{items.length}</span></header>{items.map(([lot, description]) => <button type="button" className="kanban-card" key={lot} onClick={() => setSelectedLot({ lot, description, stage })}><strong>{lot}</strong><small>{description}</small><i>Ver detalhes →</i></button>)}</section> })}</div>
+      {selectedLot && <LotDetailsDialog lot={selectedLot} onClose={() => setSelectedLot(null)} />}
     </ModuleShell>
   }
 
+  const financialEntries = [...resources.Financeiro, ...orders.filter((order) => order.status !== 'Pago').map((order) => ({ id: order.id, description: order.client, dueDate: order.date, amount: order.value, type: 'Recebimento', status: order.status === 'Em produção' ? 'A receber' : order.status }))]
+  const incoming = financialEntries.filter((entry) => entry.type === 'Recebimento').reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const expenses = financialEntries.filter((entry) => entry.type === 'Despesa').reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
   return <ModuleShell eyebrow="FLUXO DE CAIXA" title="Financeiro" description="Entenda o que entra, o que sai e o que precisa de atenção." action="Novo lançamento" onAction={() => onOpenResource('Financeiro')}>
-    <div className="finance-summary"><article><p>A receber</p><strong>R$ 12.450</strong><span>7 próximos dias</span></article><article><p>Disponível hoje</p><strong>R$ 8.720</strong><span>Conta principal</span></article><article><p>Despesas previstas</p><strong>R$ 3.180</strong><span>Até 23 set</span></article></div>
-    <article className="module-card"><div className="module-card-heading"><div><p>PRÓXIMOS RECEBIMENTOS</p><h2>Contas a receber</h2></div><button type="button" className="card-link" onClick={() => onNotice('Filtros financeiros serão alimentados pelos lançamentos reais.')}>Ver relatório <ArrowRight size={14} /></button></div><div className="module-table"><div className="module-row module-row--head"><span>Cliente</span><span>Vencimento</span><span>Origem</span><span>Valor</span><span>Status</span></div>{[['Loja Mimo', 'Hoje', 'Pedido #1048', 'R$ 1.850', 'A receber'], ['Boutique Solar', 'Amanhã', 'Pedido #1047', 'R$ 2.120', 'A receber'], ['Moda Viva', '18 set', 'Pedido #1046', 'R$ 2.450', 'A receber']].map((row) => <div className="module-row" key={row[0]}><b>{row[0]}</b>{row.slice(1, 4).map((cell) => <span key={cell}>{cell}</span>)}<em className="module-status module-status--a-receber">{row[4]}</em></div>)}</div></article>
+    <div className="finance-summary"><article><p>A receber</p><strong>{formatCurrency(incoming)}</strong><span>Lançamentos pendentes</span></article><article><p>Disponível hoje</p><strong>{formatCurrency(incoming - expenses)}</strong><span>Saldo demonstrativo</span></article><article><p>Despesas previstas</p><strong>{formatCurrency(expenses)}</strong><span>Lançamentos cadastrados</span></article></div>
+    <article className="module-card"><div className="module-card-heading"><div><p>LANÇAMENTOS</p><h2>Contas a receber e a pagar</h2></div></div><div className="module-table"><div className="module-row module-row--head"><span>Descrição</span><span>Vencimento</span><span>Tipo</span><span>Valor</span><span>Status</span></div>{financialEntries.length ? financialEntries.map((entry) => <div className="module-row" key={entry.id}><b>{entry.description}</b><span>{entry.dueDate || 'Sem data'}</span><span>{entry.type}</span><span>{formatCurrency(parseCurrency(String(entry.amount)))}</span><em className={`module-status module-status--${entry.type === 'Despesa' ? 'baixo' : 'a-receber'}`}>{entry.type === 'Despesa' ? 'A pagar' : entry.status || 'A receber'}</em></div>) : <EmptyState text="Nenhum lançamento cadastrado." />}</div></article>
   </ModuleShell>
 }
 
@@ -565,6 +568,10 @@ function OrderDetailsDialog({ order, onClose }) {
   </div>
 }
 
+function LotDetailsDialog({ lot, onClose }) {
+  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog order-details-dialog" role="dialog" aria-modal="true" aria-labelledby="lot-details-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar detalhes"><X size={19} /></button><p>DETALHES DO LOTE</p><h2 id="lot-details-title">{lot.lot}</h2><span>Prévia local para validar o acompanhamento da produção.</span><dl className="order-details-list"><div><dt>Produto</dt><dd>{lot.description}</dd></div><div><dt>Etapa atual</dt><dd>{lot.stage}</dd></div><div><dt>Quantidade aprovada</dt><dd>A definir na integração</dd></div><div><dt>Perdas</dt><dd>0 peça</dd></div></dl><button className="new-order-button" type="button" onClick={onClose}>Voltar para produção</button></section></div>
+}
+
 function ModuleShell({ eyebrow, title, description, action, onAction, children }) {
   return <section className="module-workspace"><div className="module-heading"><div><p>{eyebrow}</p><h1>{title}</h1><span>{description}</span></div><button type="button" className="new-order-button" onClick={onAction}><Plus size={18} /> {action}</button></div>{children}</section>
 }
@@ -582,7 +589,7 @@ function ResourceDialog({ type, onClose, onSubmit }) {
     Clientes: { title: 'Novo cliente', text: 'Cadastre quem compra de você para usar nos pedidos.', fields: <><DialogField name="name" label="Nome ou empresa" placeholder="Ex.: Loja Mimo" /><DialogField name="city" label="Cidade" placeholder="Ex.: Recife, PE" /><DialogField name="phone" label="WhatsApp" placeholder="(81) 99999-9999" /></> },
     Produtos: { title: 'Novo produto', text: 'Inclua um produto no catálogo da sua operação.', fields: <><DialogField name="name" label="Nome do produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="category" label="Categoria" placeholder="Ex.: Vestidos" /><DialogField name="price" label="Preço de venda" placeholder="Ex.: 289,00" /><DialogField name="stock" label="Quantidade inicial" type="number" placeholder="0" /></> },
     Estoque: { title: 'Entrada de estoque', text: 'Registre uma nova matéria-prima ou insumo.', fields: <><DialogField name="name" label="Item" placeholder="Ex.: Tecido Linho Natural" /><DialogField name="category" label="Grupo" placeholder="Ex.: Tecidos" /><DialogField name="amount" label="Quantidade recebida" placeholder="Ex.: 50 kg" /><DialogField name="minimum" label="Estoque mínimo" placeholder="Ex.: 30 kg" /></> },
-    Produção: { title: 'Novo lote', text: 'Crie um lote para acompanhar o fluxo de produção.', fields: <><DialogField name="lot" label="Código do lote" placeholder="Ex.: Lote #0257" /><DialogField name="product" label="Produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="quantity" label="Quantidade de peças" type="number" placeholder="0" /><label>Etapa inicial<select name="stage" defaultValue="Corte"><option>Corte</option><option>Em costura</option><option>Revisão</option><option>Pronto</option></select></label></> },
+    Produção: { title: 'Novo lote', text: 'Crie um lote para acompanhar o fluxo de produção.', fields: <><DialogField name="lot" label="Código do lote" placeholder="Ex.: Lote #0257" /><DialogField name="product" label="Produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="quantity" label="Quantidade de peças" type="number" placeholder="0" /><label>Etapa inicial<select name="stage" defaultValue="A enviar"><option>A enviar</option><option>Enviado</option><option>Em costura</option><option>Pronto para coleta</option><option>Conferência</option><option>Concluído</option></select></label></> },
     Financeiro: { title: 'Novo lançamento', text: 'Registre um recebimento ou despesa para o seu controle.', fields: <><DialogField name="description" label="Descrição" placeholder="Ex.: Pedido Loja Mimo" /><DialogField name="dueDate" label="Vencimento" type="date" /><DialogField name="amount" label="Valor" placeholder="Ex.: 1.850,00" /><label>Tipo<select name="type" defaultValue="Recebimento"><option>Recebimento</option><option>Despesa</option></select></label></> },
   }[type]
 

@@ -44,6 +44,22 @@
 @media (max-width: 900px) { .finance-summary { grid-template-columns: 1fr; } .module-card { overflow-x: auto; } }
 @media (max-width: 620px) { .module-heading { align-items: flex-start; flex-direction: column; } .module-heading .new-order-button { width: 100%; justify-content: center; } .module-controls { align-items: stretch; flex-direction: column; } .module-controls label { max-width: none; } .module-controls select { width: 100%; } .module-row { padding: 0 16px; } }
 
+@media (max-width: 620px) {
+  .module-card { overflow: visible; }
+  .module-table { min-width: 0; }
+  .module-row--head { display: none; }
+  .module-card:not(.module-card--orders) .module-row {
+    align-items: start;
+    display: grid;
+    gap: 8px 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 0;
+    padding: 16px;
+  }
+  .module-card:not(.module-card--orders) .module-row > b { grid-column: 1 / -1; }
+  .module-card:not(.module-card--orders) .module-row > .client-order-button { grid-column: 1 / -1; justify-self: start; }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Pedidos: resumo, linhas clicáveis e leitura confortável no celular.        */
 /* -------------------------------------------------------------------------- */
