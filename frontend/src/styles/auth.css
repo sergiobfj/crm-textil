@@ -162,6 +162,15 @@
   background: var(--ink-deep);
 }
 
+.login-page .auth-submit:disabled {
+  cursor: progress;
+  opacity: .72;
+}
+
+.login-page .auth-submit:disabled:hover {
+  background: var(--ink);
+}
+
 .login-page .auth-mode-link {
   display: inline-flex;
   align-items: center;
@@ -199,6 +208,12 @@
   border-color: var(--warning-fg);
   background: var(--warning-bg);
   color: var(--warning-fg);
+}
+
+.login-page .auth-notice--error {
+  border-color: var(--danger-fg);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
 }
 
 .login-page .auth-credit {
