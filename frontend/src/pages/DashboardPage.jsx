@@ -19,6 +19,8 @@ import {
   UsersRound,
   X,
 } from 'lucide-react'
+import { useAuth } from '../auth/AuthContext'
+import { checkHealth } from '../services/health'
 // Estilos globais do dashboard demonstrativo. Ficam aqui, e não em main.jsx,
 // para não alcançarem Landing, Login e Design System.
 import '../styles/dashboard.css'
@@ -85,6 +87,30 @@ function parseCurrency(value) {
   return Number(normalized) || 0
 }
 
+const ROLE_LABELS = {
+  owner: 'Proprietário',
+  admin: 'Administrador',
+  member: 'Equipe',
+}
+
+function getInitials(value) {
+  const words = String(value || 'Fio')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+
+  if (!words.length) return 'FI'
+  return words.map((word) => word[0]).join('').toUpperCase()
+}
+
+function getFirstName(value) {
+  const source = String(value || '').trim()
+  if (!source) return 'você'
+  const first = source.includes('@') ? source.split('@')[0] : source.split(/\s+/)[0]
+  return first || 'você'
+}
+
 function loadDemoOrders() {
   try {
     return JSON.parse(window.localStorage.getItem(STORAGE_KEY)) || []
@@ -104,6 +130,8 @@ function loadDemoResources() {
 export function DashboardPage() {
   // Estado temporário da demonstração. Quando a API entrar, mantenha a mesma
   // interface e troque apenas os carregamentos e salvamentos abaixo.
+  const { user, logout } = useAuth()
+  console.log(user)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [activeItem, setActiveItem] = useState('Visão geral')
   const [isOrderOpen, setIsOrderOpen] = useState(false)
@@ -117,7 +145,27 @@ export function DashboardPage() {
   const [resourceDialog, setResourceDialog] = useState(null)
   const [resources, setResources] = useState(loadDemoResources)
   const [orderClient, setOrderClient] = useState('')
+  const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [apiStatus, setApiStatus] = useState('checking')
   const menuButtonRef = useRef(null)
+  const profileMenuRef = useRef(null)
+
+  const displayName = user?.full_name || user?.email || 'Sua conta'
+  const organizationName = user?.organization?.name || 'Sua empresa'
+  const roleLabel = /*ROLE_LABELS[user?.role]* <- a IA tinha feito isso, talvez usaremos no futuro*/ user?.role || 'Acesso'
+  console.log(roleLabel)
+  const firstName = getFirstName(user?.full_name || user?.email)
+
+  /*PARTE DA DATA (feita por mim)*/
+  const hoje = new Date();
+
+  const dataFormatada = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long'
+  }).format(hoje).toUpperCase();
+
+  console.log(dataFormatada);
 
   const selectedPeriod = periodOptions[period]
   const orderTotal = orders.reduce((total, order) => total + order.value, 0)
@@ -174,11 +222,40 @@ export function DashboardPage() {
 
       setIsMobileSearchOpen(false)
       setIsNotificationsOpen(false)
+      setIsProfileOpen(false)
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isMenuOpen])
+
+  useEffect(() => {
+    if (!isProfileOpen) return undefined
+
+    function handlePointerDown(event) {
+      if (!profileMenuRef.current?.contains(event.target)) setIsProfileOpen(false)
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    return () => document.removeEventListener('mousedown', handlePointerDown)
+  }, [isProfileOpen])
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    checkHealth({ signal: controller.signal })
+      .then(() => setApiStatus('online'))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setApiStatus('offline')
+      })
+
+    return () => controller.abort()
+  }, [])
+
+  function handleLogout() {
+    logout()
+    window.location.replace('/login')
+  }
 
   function selectNavigation(label) {
     setActiveItem(label)
@@ -287,10 +364,10 @@ export function DashboardPage() {
         </div>
 
         <div className="sidebar-company">
-          <span>AM</span>
+          <span>{getInitials(organizationName)}</span>
           <div>
-            <b>Ateliê Morena</b>
-            <small>Plano inicial</small>
+            <b>{organizationName}</b>
+            <small>{roleLabel}</small>
           </div>
           <ChevronDown size={15} />
         </div>
@@ -320,23 +397,46 @@ export function DashboardPage() {
             </button>
             {isNotificationsOpen && <div className="notification-panel"><div><b>Notificações</b><button type="button" onClick={() => setIsNotificationsOpen(false)}><X size={14} /></button></div><p><strong>8 itens</strong> estão abaixo do estoque mínimo.</p><p><strong>Lote #0251</strong> precisa de revisão até amanhã.</p><a href="#estoque" onClick={() => setIsNotificationsOpen(false)}>Ver pendências →</a></div>}
             </div>
-            <button className="profile-button" type="button">
-              <span>AM</span>
-              <div><b>Luan Felipe</b><small>Administrador</small></div>
-              <ChevronDown size={15} />
-            </button>
+            <div className="profile-menu-wrap" ref={profileMenuRef}>
+              <button
+                className="profile-button"
+                type="button"
+                onClick={() => setIsProfileOpen((open) => !open)}
+                aria-expanded={isProfileOpen}
+                aria-controls="profile-menu"
+              >
+                <span>{getInitials(displayName)}</span>
+                <div><b>{displayName}</b><small>{roleLabel}</small></div>
+                <ChevronDown size={15} />
+              </button>
+              {isProfileOpen && (
+                <div className="profile-menu" id="profile-menu">
+                  <div className="profile-menu__identity">
+                    <b>{organizationName}</b>
+                    <small>{user?.email}</small>
+                  </div>
+                  <button className="profile-menu__logout" type="button" onClick={handleLogout}>
+                    Sair
+                  </button>
+                </div>
+              )}
+            </div>
           </div>  
         </header>
 
         <div className="dashboard-main">
-          <p className="dashboard-demo-note" role="note"><strong>Demonstração.</strong> Os dados são fictícios, ficam salvos apenas neste navegador e não estão integrados ao backend.</p>
+          <p className="dashboard-demo-note" role="note"><strong>Demonstração.</strong> Os dados de gestão são fictícios, ficam salvos apenas neste navegador e não estão integrados ao backend. O acesso usa a sessão real da API.</p>
+          <p className={`dashboard-api-status dashboard-api-status--${apiStatus}`} role="status" aria-live="polite">
+            <span className="dashboard-api-status__dot" aria-hidden="true" />
+            {apiStatus === 'online' ? 'API conectada.' : apiStatus === 'offline' ? 'API indisponível.' : 'Verificando API…'}
+          </p>
           {notice && <div className="dashboard-notice" role="status"><span>✓</span>{notice}<button type="button" onClick={() => setNotice('')} aria-label="Fechar aviso"><X size={15} /></button></div>}
 
           {activeItem === 'Visão geral' ? <>
           <div className="dashboard-intro">
             <div>
-              <p>TERÇA-FEIRA, 16 DE SETEMBRO</p>
-              <h1>Bom dia, Luan <span>✦</span></h1>
+              <p id="data">{dataFormatada}</p>
+              <h1>Bom dia, {firstName} <span>✦</span></h1>
               <small>Acompanhe o que importa para a sua operação hoje.</small>
             </div>
             <button className="new-order-button" type="button" onClick={() => openOrder()}>

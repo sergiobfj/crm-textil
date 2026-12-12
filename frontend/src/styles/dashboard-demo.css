@@ -9,3 +9,110 @@
   font-size: var(--text-label);
   line-height: var(--leading-label);
 }
+
+/* Resultado da verificação de /health pela própria interface. */
+.dashboard-api-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--space-16);
+  font-size: var(--text-label);
+  font-weight: 500;
+  line-height: var(--leading-label);
+}
+
+.dashboard-api-status--online {
+  color: #2e6b4f;
+}
+
+.dashboard-api-status--offline {
+  color: #a23b2a;
+}
+
+.dashboard-api-status--checking {
+  color: #5d716b;
+}
+
+.dashboard-api-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Menu da conta: organização, e-mail e saída da sessão. */
+.profile-menu-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.profile-menu {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  z-index: 45;
+  width: 240px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #dfe6e1;
+  border-radius: 9px;
+  box-shadow: 0 14px 34px #173b3720;
+}
+
+.profile-menu__identity {
+  display: grid;
+  gap: 3px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.profile-menu__identity b {
+  color: var(--ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.profile-menu__identity small {
+  color: #5d716b;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.profile-menu__logout {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+  color: #a23b2a;
+  font: 700 11px var(--font);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #e2e7e4;
+  border-radius: 6px;
+}
+
+.profile-menu__logout:hover {
+  background: #fbe6e1;
+  border-color: #a23b2a;
+}
+
+.profile-menu button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.sidebar-company div {
+  min-width: 0;
+}
+
+.sidebar-company b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .profile-menu {
+    right: -4px;
+  }
+}

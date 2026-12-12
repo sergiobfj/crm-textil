@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { AuthWeave } from '../components/auth/AuthWeave'
+import { useAuth } from '../auth/AuthContext'
 import fioLogo from '../assets/brand/fio-logo-principal.svg'
 
 const MODE_URL = { login: '/login', recovery: '/login?modo=recuperar' }
@@ -11,14 +12,12 @@ function getMode() {
     : 'login'
 }
 
-function whatsappLink() {
-  const message = 'Olá! Vim pelo site do Fio (login) e quero saber mais sobre o sistema.'
-  return `https://wa.me/5581995718479?text=${encodeURIComponent(message)}`
-}
-
 export function LoginPage() {
+  const { login } = useAuth()
   const [mode, setMode] = useState(getMode)
   const [showNotice, setShowNotice] = useState(false)
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const titleRef = useRef(null)
   const previousMode = useRef(mode)
   const isRecovery = mode === 'recovery'
@@ -34,6 +33,7 @@ export function LoginPage() {
     function handlePopState() {
       setMode(getMode())
       setShowNotice(false)
+      setError('')
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
@@ -50,14 +50,35 @@ export function LoginPage() {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     setShowNotice(false)
+    setError('')
     setMode(next)
     window.history.pushState(null, '', MODE_URL[next])
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    // Piloto visual: não autentica, não envia e-mail e não consulta a existência da conta.
-    setShowNotice(true)
+    setShowNotice(false)
+    setError('')
+
+    if (isRecovery) {
+      // A recuperação de acesso ainda não tem endpoint no backend.
+      setShowNotice(true)
+      return
+    }
+
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email') || '').trim()
+    const password = String(form.get('password') || '')
+
+    setIsSubmitting(true)
+    try {
+      await login(email, password)
+      // A rota /login redireciona para a área autenticada ao perceber a sessão.
+    } catch (submitError) {
+      setError(submitError.message || 'Não foi possível entrar. Tente novamente.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -87,23 +108,21 @@ export function LoginPage() {
 
             {!isRecovery && <PasswordField />}
 
-            <button className="auth-submit" type="submit">
-              {isRecovery ? 'Solicitar recuperação' : 'Entrar'}
+            <button className="auth-submit" type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+              {isRecovery ? 'Solicitar recuperação' : isSubmitting ? 'Entrando…' : 'Entrar'}
               <ArrowRight size={18} aria-hidden="true" />
             </button>
           </form>
 
+          {error && (
+            <p className="auth-notice auth-notice--error" role="alert">
+              {error}
+            </p>
+          )}
+
           {showNotice && (
-            <p className={`auth-notice${isRecovery ? ' auth-notice--unavailable' : ''}`} role="status">
-              {isRecovery ? (
-                'A recuperação de acesso ainda não está disponível. Procure o administrador da sua empresa.'
-              ) : (
-                <>
-                  Estamos liberando o acesso à plataforma aos poucos.{' '}
-                  <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">Fale com a gente no WhatsApp</a>{' '}
-                  e avisamos você.
-                </>
-              )}
+            <p className="auth-notice auth-notice--unavailable" role="status">
+              A recuperação de acesso ainda não está disponível. Procure o administrador da sua empresa.
             </p>
           )}
 
