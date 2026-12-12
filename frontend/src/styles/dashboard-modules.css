@@ -227,3 +227,314 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Financeiro: três indicadores principais */
+.finance-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .finance-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .finance-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Edição de status no detalhe do pedido */
+.order-status-editor select {
+  width: 100%;
+  min-width: 150px;
+  border: 1px solid #dce3df;
+  border-radius: 8px;
+  background: #fff;
+  color: #173b37;
+  font: inherit;
+  padding: 10px 12px;
+}
+
+.module-status--entregue {
+  background: #e3f3e9;
+  color: #287757;
+}
+
+.module-status--cancelado {
+  background: #f4e8e6;
+  color: #9c5146;
+}
+
+/* Fechamento mensal do caixa */
+.cash-close-section {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.cash-close-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 0 2px;
+}
+.cash-close-heading p {
+  color: #708d88;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  margin: 0 0 5px;
+}
+.cash-close-heading h2 {
+  color: #173b37;
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: 500;
+  margin: 0;
+}
+.cash-close-heading span {
+  color: #64716e;
+  display: block;
+  font-size: 13px;
+  margin-top: 7px;
+}
+.cash-close-heading label {
+  color: #64716e;
+  display: grid;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 6px;
+  min-width: 190px;
+}
+.cash-close-heading select {
+  background: #fff;
+  border: 1px solid #dde5e1;
+  border-radius: 9px;
+  color: #365a54;
+  font: inherit;
+  padding: 11px 12px;
+}
+.cash-close-summary {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cash-close-summary article {
+  background: #fff;
+  border: 1px solid #e0e7e4;
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 18px 20px;
+}
+.cash-close-summary span {
+  color: #64716e;
+  font-size: 12px;
+}
+.cash-close-summary strong {
+  color: #173b37;
+  font-size: 23px;
+}
+.cash-history-row {
+  grid-template-columns: .7fr 1.5fr .8fr .9fr .8fr;
+}
+.cash-history-head {
+  background: #fbfcfb;
+  border-top: 0;
+  color: #7a918c;
+  font-size: 11px;
+  font-weight: 800;
+  min-height: 45px;
+  text-transform: uppercase;
+}
+@media (max-width: 900px) {
+  .cash-close-summary { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .cash-close-heading { align-items: stretch; flex-direction: column; }
+  .cash-close-heading label { min-width: 0; }
+  .cash-history-head { display: none; }
+  .cash-history-row { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 0; padding: 14px 16px; }
+}
+
+/* Identifica datas provisórias dos pagamentos antigos. */
+.cash-date-estimated {
+  color: #9a7a43;
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+/* Fechamento mensal do caixa */
+.cash-close-section {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.cash-close-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 0 2px;
+}
+.cash-close-heading p {
+  color: #708d88;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  margin: 0 0 5px;
+}
+.cash-close-heading h2 {
+  color: #173b37;
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: 500;
+  margin: 0;
+}
+.cash-close-heading span {
+  color: #64716e;
+  display: block;
+  font-size: 13px;
+  margin-top: 7px;
+}
+.cash-close-heading label {
+  color: #64716e;
+  display: grid;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 6px;
+  min-width: 190px;
+}
+.cash-close-heading select {
+  background: #fff;
+  border: 1px solid #dde5e1;
+  border-radius: 9px;
+  color: #365a54;
+  font: inherit;
+  padding: 11px 12px;
+}
+.cash-close-summary {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cash-close-summary article {
+  background: #fff;
+  border: 1px solid #e0e7e4;
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 18px 20px;
+}
+.cash-close-summary span {
+  color: #64716e;
+  font-size: 12px;
+}
+.cash-close-summary strong {
+  color: #173b37;
+  font-size: 23px;
+}
+.cash-history-row {
+  grid-template-columns: .7fr 1.5fr .8fr .9fr .8fr;
+}
+.cash-history-head {
+  background: #fbfcfb;
+  border-top: 0;
+  color: #7a918c;
+  font-size: 11px;
+  font-weight: 800;
+  min-height: 45px;
+  text-transform: uppercase;
+}
+@media (max-width: 900px) {
+  .cash-close-summary { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .cash-close-heading { align-items: stretch; flex-direction: column; }
+  .cash-close-heading label { min-width: 0; }
+  .cash-history-head { display: none; }
+  .cash-history-row { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 0; padding: 14px 16px; }
+}
+
+/* Identifica datas provisórias dos pagamentos antigos. */
+.cash-date-estimated {
+  color: #9a7a43;
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+/* Ações para corrigir a data de recebimentos no fechamento mensal. */
+.cash-history-row {
+  grid-template-columns: .75fr 1.5fr .9fr .9fr .8fr auto;
+}
+.cash-history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.cash-history-actions button {
+  border: 1px solid #dce5e0;
+  border-radius: 7px;
+  background: #f7faf8;
+  color: #24584d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 7px 9px;
+  white-space: nowrap;
+}
+.cash-history-actions input {
+  min-width: 125px;
+  border: 1px solid #dce5e0;
+  border-radius: 7px;
+  padding: 6px;
+  color: #173b37;
+  font: inherit;
+}
+@media (max-width: 900px) {
+  .cash-history-row { min-width: 850px; }
+}
+
+/* Alinha as células das linhas de tabela do módulo, mesmo que alguma regra
+   geral de span aplique margem. Só no desktop: no celular as linhas viram cartões. */
+@media (min-width: 621px) {
+  .module-workspace .module-row > * {
+    align-self: center;
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+}
+
+/* Célula "Status / Ação": etiqueta e botão lado a lado. */
+.finance-entry-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Financeiro: alinhamento vertical das células das tabelas (desktop). */
+@media (min-width: 621px) {
+  .dashboard-main .module-workspace .module-row > * {
+    align-self: center !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1.3;
+  }
+}
+
+/* Histórico de caixa: coluna de ação com largura fixa, para o cabeçalho
+   ter exatamente as mesmas colunas das linhas de dados. */
+.cash-history-row {
+  grid-template-columns: .75fr 1.5fr .9fr .9fr .8fr 120px;
+}

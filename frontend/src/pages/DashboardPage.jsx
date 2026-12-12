@@ -30,6 +30,7 @@ import '../styles/dashboard-demo.css'
 
 const STORAGE_KEY = 'fio-dashboard-demo-orders'
 const RESOURCE_STORAGE_KEY = 'fio-dashboard-demo-resources'
+const PAYMENT_STORAGE_KEY = 'fio-dashboard-demo-payments'
 
 const navigation = [
   [LayoutDashboard, 'Visão geral'],
@@ -75,16 +76,108 @@ const periodOptions = {
 }
 
 function formatCurrency(value) {
+  const hasCents = Math.abs(value % 1) > 0.001
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: 2,
   }).format(value)
 }
 
 function parseCurrency(value) {
-  const normalized = value.replace(/[^\d,]/g, '').replace(',', '.')
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  const text = String(value ?? '').trim().replace(/[^\d.,]/g, '')
+  if (!text) return 0
+
+  let normalized
+  if (text.includes(',')) {
+    // pt-BR: "1.850,50" → 1850.50
+    normalized = text.replace(/\./g, '').replace(',', '.')
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
+    // milhar sem decimais: "R$ 1.850" → 1850
+    normalized = text.replace(/\./g, '')
+  } else {
+    // decimal com ponto, como o valor salvo em lançamentos: "1850.5"
+    normalized = text
+  }
   return Number(normalized) || 0
+}
+
+function localDateISO(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function parseOrderDate(value) {
+  if (!value) return null
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value
+  const text = String(value).trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const [year, month, day] = text.split('-').map(Number)
+    return new Date(year, month - 1, day)
+  }
+  if (text.toLowerCase() === 'hoje') return new Date()
+  const match = text.match(/^(\d{1,2})\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)$/i)
+  if (!match) return null
+  const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+  return new Date(new Date().getFullYear(), months.indexOf(match[2].toLowerCase()), Number(match[1]))
+}
+
+function formatOrderDate(value) {
+  const date = parseOrderDate(value)
+  if (!date) return value || 'Sem data'
+  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(date).replace('.', '')
+}
+
+function normalizeDateISO(value) {
+  const date = parseOrderDate(value)
+  return date ? localDateISO(date) : ''
+}
+
+function startOfWeek(date) {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  result.setDate(result.getDate() - ((result.getDay() + 6) % 7))
+  return result
+}
+
+function isPendingOrder(order) {
+  return !['Pago', 'Cancelado', 'Estornado'].includes(String(order.status || '').trim())
+}
+
+function consumesStock(order) {
+  return !['Cancelado', 'Estornado'].includes(String(order.status || '').trim())
+}
+
+function parseQuantity(text) {
+  const match = String(text ?? '').match(/\d[\d.,]*\d|\d/)
+  return match ? parseCurrency(match[0]) : 0
+}
+
+function getFinancialStatus(entry, referenceDate = new Date()) {
+  const originalStatus = String(entry.status || '').trim()
+  if (['Pago', 'Cancelado', 'Estornado'].includes(originalStatus)) return originalStatus
+
+  // "Novo" é uma situação inicial do cadastro, não um status financeiro.
+  const normalizedStatus = ['Novo', 'Em produção', 'Entregue'].includes(originalStatus)
+    ? (entry.type === 'Despesa' ? 'A pagar' : 'A receber')
+    : originalStatus || (entry.type === 'Despesa' ? 'A pagar' : 'A receber')
+
+  const dueDate = parseOrderDate(entry.dueDate)
+  const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate())
+  if (dueDate && dueDate < today) return 'Vencido'
+  return normalizedStatus
+}
+
+// Prazo padrão de pagamento (dias). Valor assumido: confirmar com o financeiro.
+const DEFAULT_PAYMENT_TERM_DAYS = 30
+
+function addDaysISO(days) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return localDateISO(date)
 }
 
 const ROLE_LABELS = {
@@ -119,11 +212,29 @@ function loadDemoOrders() {
   }
 }
 
-function loadDemoResources() {
+function loadDemoPayments() {
   try {
-    return JSON.parse(window.localStorage.getItem(RESOURCE_STORAGE_KEY)) || { Clientes: [], Produtos: [], Estoque: [], Produção: [], Financeiro: [] }
+    return JSON.parse(window.localStorage.getItem(PAYMENT_STORAGE_KEY)) || []
   } catch {
-    return { Clientes: [], Produtos: [], Estoque: [], Produção: [], Financeiro: [] }
+    return []
+  }
+}
+
+function loadDemoResources() {
+  const empty = { Clientes: [], Produtos: [], Estoque: [], Produção: [], Financeiro: [] }
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(RESOURCE_STORAGE_KEY)) || empty
+    // Corrige IDs repetidos de lançamentos antigos sem apagar os dados salvos.
+    const financeIds = new Set()
+    const finance = (Array.isArray(saved.Financeiro) ? saved.Financeiro : []).map((item, index) => {
+      let id = item.id || `Financeiro-recuperado-${index}`
+      if (financeIds.has(id)) id = `${id}-recuperado-${index}`
+      financeIds.add(id)
+      return { ...item, id }
+    })
+    return { ...empty, ...saved, Financeiro: finance }
+  } catch {
+    return empty
   }
 }
 
@@ -131,7 +242,6 @@ export function DashboardPage() {
   // Estado temporário da demonstração. Quando a API entrar, mantenha a mesma
   // interface e troque apenas os carregamentos e salvamentos abaixo.
   const { user, logout } = useAuth()
-  console.log(user)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [activeItem, setActiveItem] = useState('Visão geral')
   const [isOrderOpen, setIsOrderOpen] = useState(false)
@@ -144,6 +254,7 @@ export function DashboardPage() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [resourceDialog, setResourceDialog] = useState(null)
   const [resources, setResources] = useState(loadDemoResources)
+  const [paymentEvents, setPaymentEvents] = useState(loadDemoPayments)
   const [orderClient, setOrderClient] = useState('')
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [apiStatus, setApiStatus] = useState('checking')
@@ -153,7 +264,6 @@ export function DashboardPage() {
   const displayName = user?.full_name || user?.email || 'Sua conta'
   const organizationName = user?.organization?.name || 'Sua empresa'
   const roleLabel = /*ROLE_LABELS[user?.role]* <- a IA tinha feito isso, talvez usaremos no futuro*/ user?.role || 'Acesso'
-  console.log(roleLabel)
   const firstName = getFirstName(user?.full_name || user?.email)
 
   /*PARTE DA DATA (feita por mim)*/
@@ -165,15 +275,7 @@ export function DashboardPage() {
     month: 'long'
   }).format(hoje).toUpperCase();
 
-  console.log(dataFormatada);
-
   const selectedPeriod = periodOptions[period]
-  const orderTotal = orders.reduce((total, order) => total + order.value, 0)
-  const dashboardMetrics = [
-    { ...metrics[0], value: formatCurrency(4280 + orderTotal) },
-    { ...metrics[1], value: formatCurrency(12450 + orderTotal) },
-    ...metrics.slice(2),
-  ]
   const productCatalog = useMemo(() => {
     const created = resources.Produtos.map((item) => ({
       name: item.name,
@@ -181,17 +283,130 @@ export function DashboardPage() {
       price: parseCurrency(item.price),
       // Produtos cadastrados na demonstração também precisam refletir as
       // vendas feitas nesta sessão, assim como os produtos de exemplo.
-      stock: Math.max(0, (Number(item.stock) || 0) - orders.filter((order) => order.product === item.name).reduce((total, order) => total + order.quantity, 0)),
+      stock: Math.max(0, (Number(item.stock) || 0) - orders.filter((order) => consumesStock(order) && order.product === item.name).reduce((total, order) => total + order.quantity, 0)),
     }))
     const defaults = moduleRecords.Produtos.map(([name, category, price, stock]) => ({
       name,
       category,
       price: parseCurrency(price),
-      stock: Math.max(0, Number(stock.replace(/\D/g, '')) - orders.filter((order) => order.product === name).reduce((total, order) => total + order.quantity, 0)),
+      stock: Math.max(0, Number(stock.replace(/\D/g, '')) - orders.filter((order) => consumesStock(order) && order.product === name).reduce((total, order) => total + order.quantity, 0)),
     }))
     return [...created, ...defaults]
   }, [orders, resources.Produtos])
-  const allOrders = useMemo(() => [...orders.map((order) => ({ ...order, date: order.date || 'Hoje', status: order.status || 'Novo' })), ...baseOrders], [orders])
+  const allOrders = useMemo(() => {
+    const byId = new Map()
+    for (const order of [...baseOrders, ...orders]) {
+      byId.set(order.id, {
+        ...order,
+        value: Number(order.value) || 0,
+        quantity: Number(order.quantity) || 0,
+        date: order.date || 'Hoje',
+        status: order.status || 'Novo',
+      })
+    }
+    return [...byId.values()]
+  }, [orders])
+
+  const cashHistory = useMemo(() => {
+    // O histórico de pedidos é derivado do próprio pedido pago. Assim, mesmo
+    // que um evento de pagamento antigo não tenha sido persistido, o caixa não
+    // perde o recebimento.
+    const paymentByOrderId = new Map(
+      paymentEvents
+        .filter((event) => event.orderId && event.source !== 'Lançamento')
+        .map((event) => [event.orderId, event])
+    )
+
+    const paidOrders = allOrders
+      .filter((order) => order.status === 'Pago')
+      .map((order) => {
+        const event = paymentByOrderId.get(order.id)
+        const paymentDate = normalizeDateISO(
+          order.paidAt || event?.paymentDate || event?.paidAt || order.date
+        )
+        return {
+          id: `pedido-pago-${order.id}`,
+          orderId: order.id,
+          description: `${order.id} · ${order.client}`,
+          client: order.client,
+          amount: order.value,
+          type: 'Recebimento',
+          paymentDate,
+          dateEstimated: !order.paidAt && !event?.paymentDate && !event?.paidAt,
+          source: 'Pedido',
+        }
+      })
+
+    // Mantém eventos órfãos apenas se o pedido não estiver mais na coleção
+    // carregada; evita duplicar um pedido que já foi derivado acima.
+    const knownOrderIds = new Set(allOrders.map((order) => order.id))
+    const orphanPaymentEvents = paymentEvents
+      .filter((event) => event.orderId && !knownOrderIds.has(event.orderId) && event.source !== 'Lançamento')
+      .map((event) => ({
+        ...event,
+        paymentDate: normalizeDateISO(event.paymentDate || event.paidAt),
+        source: 'Pedido',
+      }))
+
+    const paidManualEntries = resources.Financeiro
+      .filter((entry) => entry.status === 'Pago')
+      .map((entry) => ({
+        ...entry,
+        description: entry.description || entry.name || 'Lançamento financeiro',
+        paymentDate: normalizeDateISO(entry.paymentDate || entry.paidAt || entry.dueDate),
+        dateEstimated: !entry.paymentDate && !entry.paidAt,
+        source: 'Lançamento',
+      }))
+
+    return [...paidOrders, ...orphanPaymentEvents, ...paidManualEntries]
+      .filter((entry) => entry.paymentDate)
+  }, [allOrders, paymentEvents, resources.Financeiro])
+
+  const financialEntries = useMemo(() => [
+    ...resources.Financeiro,
+    ...allOrders.filter(isPendingOrder).map((order) => ({
+      id: `pedido-${order.id}`,
+      description: `${order.id} · ${order.client}`,
+      client: order.client,
+      dueDate: order.dueDate || order.date,
+      amount: order.value,
+      type: 'Recebimento',
+      status: order.status,
+    })),
+  ].map((entry) => ({ ...entry, status: getFinancialStatus(entry) })), [allOrders, resources.Financeiro])
+  // Os indicadores da Visão geral usam as mesmas fontes do módulo Financeiro.
+  // Assim, um pedido não pode aparecer simultaneamente como recebido e em aberto.
+  const todayISO = localDateISO()
+  const todayReceived = cashHistory
+    .filter((entry) => entry.type === 'Recebimento' && entry.paymentDate === todayISO)
+    .reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const openReceivables = financialEntries.filter((entry) =>
+    entry.type === 'Recebimento' && !['Pago', 'Cancelado', 'Estornado'].includes(entry.status)
+  )
+  const openReceivablesTotal = openReceivables.reduce(
+    (total, entry) => total + parseCurrency(String(entry.amount)), 0
+  )
+  const dashboardMetrics = [
+    { ...metrics[0], value: formatCurrency(todayReceived), trend: 'Recebimentos confirmados hoje' },
+    { ...metrics[1], value: formatCurrency(openReceivablesTotal), trend: 'Contas ainda em aberto' },
+    ...metrics.slice(2),
+  ]
+  const periodStart = period === 'week'
+    ? localDateISO(startOfWeek(new Date()))
+    : `${todayISO.slice(0, 7)}-01`
+  const periodSales = cashHistory
+    .filter((entry) => entry.type === 'Recebimento' && entry.paymentDate >= periodStart && entry.paymentDate <= todayISO)
+    .reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const nextSevenDays = new Date()
+  nextSevenDays.setDate(nextSevenDays.getDate() + 7)
+  const upcomingReceivables = openReceivables
+    .map((entry) => ({ ...entry, parsedDueDate: parseOrderDate(entry.dueDate) }))
+    .filter((entry) => entry.parsedDueDate && localDateISO(entry.parsedDueDate) >= todayISO && localDateISO(entry.parsedDueDate) <= localDateISO(nextSevenDays))
+    .sort((a, b) => localDateISO(a.parsedDueDate).localeCompare(localDateISO(b.parsedDueDate)))
+  const upcomingReceivablesTotal = upcomingReceivables.reduce(
+    (total, entry) => total + parseCurrency(String(entry.amount)), 0
+  )
+
   const searchResults = useMemo(() => {
     const items = [
       ...[...resources.Clientes.map((item) => item.name), ...moduleRecords.Clientes.map((item) => item[0])].map((label) => ({ label, type: 'Cliente' })),
@@ -209,6 +424,10 @@ export function DashboardPage() {
   useEffect(() => {
     window.localStorage.setItem(RESOURCE_STORAGE_KEY, JSON.stringify(resources))
   }, [resources])
+
+  useEffect(() => {
+    window.localStorage.setItem(PAYMENT_STORAGE_KEY, JSON.stringify(paymentEvents))
+  }, [paymentEvents])
 
   // Fecha sobreposições pelo teclado. O menu devolve o foco ao botão que o abriu.
   useEffect(() => {
@@ -274,15 +493,107 @@ export function DashboardPage() {
     setIsOrderOpen(true)
   }
 
+function updateOrderStatus(orderId, nextStatus) {
+    const currentOrder = allOrders.find((order) => order.id === orderId)
+    if (!currentOrder || currentOrder.status === nextStatus) return
+    const paidAt = nextStatus === 'Pago' ? localDateISO() : currentOrder.paidAt
+
+    // Salva também alterações feitas nos pedidos de exemplo, usando o mesmo ID
+    // para que o registro salvo substitua o original na coleção unificada.
+    setOrders((currentOrders) => {
+      const existing = currentOrders.find((order) => order.id === orderId)
+      const updated = { ...(existing || currentOrder), status: nextStatus, paidAt: nextStatus === 'Pago' ? paidAt : undefined }
+      return [updated, ...currentOrders.filter((order) => order.id !== orderId)]
+    })
+    setPaymentEvents((current) => nextStatus === 'Pago'
+      ? [{
+          id: `pagamento-${orderId}-${Date.now()}`,
+          orderId,
+          description: `${orderId} · ${currentOrder.client}`,
+          client: currentOrder.client,
+          amount: currentOrder.value,
+          type: 'Recebimento',
+          paymentDate: paidAt,
+          source: 'Pedido',
+        }, ...current.filter((event) => event.orderId !== orderId)]
+      : current.filter((event) => event.orderId !== orderId))
+    setActivityFeed((currentFeed) => [
+      [`Pedido ${orderId}: status alterado para ${nextStatus}`, 'agora', 'payment'],
+      ...currentFeed,
+    ])
+    setNotice(`Status do pedido ${orderId} atualizado para ${nextStatus}.`)
+  }
+
+function markFinancialEntryPaid(entryId) {
+    const paidAt = localDateISO()
+    const found = resources.Financeiro.some((item) => String(item.id) === String(entryId))
+    if (!found) {
+      setNotice('Não foi possível localizar este lançamento. Atualize a página e tente novamente.')
+      return
+    }
+    setResources((current) => ({
+      ...current,
+      Financeiro: current.Financeiro.map((item) => String(item.id) === String(entryId)
+        ? { ...item, status: 'Pago', paymentDate: paidAt, paidAt }
+        : item),
+    }))
+    setNotice('Lançamento marcado como pago e incluído no fechamento de caixa.')
+  }
+
+  function updatePaymentDate(entry, nextDate) {
+    if (!entry || !nextDate) return
+
+    // Lançamentos manuais pertencem a resources.Financeiro, não a paymentEvents.
+    if (entry.source === 'Lançamento' || String(entry.id).startsWith('Financeiro-')) {
+      setResources((current) => ({
+        ...current,
+        Financeiro: current.Financeiro.map((item) => String(item.id) === String(entry.id)
+          ? { ...item, paymentDate: nextDate, paidAt: nextDate }
+          : item),
+      }))
+      // Remove cópias históricas eventualmente criadas por versões anteriores.
+      setPaymentEvents((current) => current.filter((item) =>
+        item.source !== 'Lançamento' && String(item.id || '') !== String(entry.id)
+      ))
+      setNotice(`Data do lançamento ${entry.description} corrigida para ${formatOrderDate(nextDate)}.`)
+      return
+    }
+
+    const updatedEvent = {
+      id: entry.id.startsWith('historico-') ? `pagamento-${entry.orderId}-${Date.now()}` : entry.id,
+      orderId: entry.orderId,
+      description: entry.description,
+      client: entry.client,
+      amount: entry.amount,
+      type: entry.type || 'Recebimento',
+      paymentDate: nextDate,
+      source: entry.source || 'Pedido',
+      dateEstimated: false,
+    }
+    setPaymentEvents((current) => [
+      updatedEvent,
+      ...current.filter((item) => entry.orderId ? item.orderId !== entry.orderId : item.id !== entry.id),
+    ])
+    if (entry.orderId) {
+      setOrders((current) => {
+        const existing = current.find((order) => order.id === entry.orderId)
+        const base = existing || allOrders.find((order) => order.id === entry.orderId)
+        if (!base) return current
+        return [{ ...base, paidAt: nextDate }, ...current.filter((order) => order.id !== entry.orderId)]
+      })
+    }
+    setNotice(`Data do recebimento de ${entry.description} corrigida para ${formatOrderDate(nextDate)}.`)
+  }
+
   function submitOrder(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const client = form.get('client').trim()
     const product = form.get('product')
     const quantity = Number(form.get('quantity')) || 1
-    const value = parseCurrency(form.get('value'))
-
     const productData = productCatalog.find((item) => item.name === product)
+    const value = Math.round((productData?.price || 0) * quantity * 100) / 100
+
     if (!productData || quantity > productData.stock) {
       setNotice(`Estoque insuficiente para ${product}. Disponível: ${productData?.stock ?? 0} unidade(s).`)
       return
@@ -294,12 +605,13 @@ export function DashboardPage() {
     }
 
     const order = {
-      id: `#${1050 + orders.length}`,
+      id: `#${Math.max(1049, ...allOrders.map((item) => Number(String(item.id).replace(/\D/g, '')) || 0)) + 1}`,
       client,
       value,
       product,
       quantity,
-      date: 'Hoje',
+      date: localDateISO(),
+      dueDate: addDaysISO(DEFAULT_PAYMENT_TERM_DAYS),
       status: 'A receber',
     }
 
@@ -318,12 +630,18 @@ export function DashboardPage() {
     const form = new FormData(event.currentTarget)
     const type = resourceDialog
     const entry = Object.fromEntries(form.entries())
+    const entryId = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     setResources((current) => {
-      const next = { ...current, [type]: [{ ...entry, id: `${type}-${Date.now()}` }, ...current[type]] }
+      const next = { ...current, [type]: [{ ...entry, id: entryId }, ...current[type]] }
       if (type === 'Produtos') {
         next.Estoque = [{ id: `estoque-${Date.now()}`, name: entry.name, category: 'Produtos acabados', amount: `${entry.stock} un.`, minimum: '0 un.' }, ...current.Estoque]
       }
-      if (type === 'Financeiro') next.Financeiro[0] = { ...next.Financeiro[0], amount: String(parseCurrency(entry.amount)), status: 'A receber' }
+      if (type === 'Financeiro') {
+        next.Financeiro = [
+          { ...entry, amount: String(parseCurrency(String(entry.amount))), status: entry.type === 'Despesa' ? 'A pagar' : 'A receber', id: entryId },
+          ...current.Financeiro,
+        ]
+      }
       return next
     })
     setResourceDialog(null)
@@ -458,7 +776,7 @@ export function DashboardPage() {
           <section className="dashboard-grid dashboard-grid--wide">
             <article className="dashboard-card sales-card">
               <div className="card-heading"><div><p>DESEMPENHO</p><h2>Vendas da semana</h2></div><label className="period-select"><select value={period} onChange={(event) => setPeriod(event.target.value)}><option value="week">Esta semana</option><option value="month">Este mês</option></select><ChevronDown size={14} /></label></div>
-              <div className="sales-summary"><strong>{formatCurrency(selectedPeriod.sales + orderTotal)}</strong><span><ArrowUpRight size={14} /> {selectedPeriod.change} <small>vs. período anterior</small></span></div>
+              <div className="sales-summary"><strong>{formatCurrency(periodSales)}</strong><span><ArrowUpRight size={14} /> {selectedPeriod.change} <small>vs. período anterior</small></span></div>
               <div className="sales-chart" aria-label="Gráfico de vendas da semana">
                 <div className="chart-lines" />
                 <div className="chart-bars">{selectedPeriod.bars.map((height, index) => <div key={index}><i className={index === 5 ? 'is-highlighted' : ''} style={{ height: `${height}%` }} /><span>{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][index]}</span></div>)}</div>
@@ -467,8 +785,17 @@ export function DashboardPage() {
 
             <article className="dashboard-card receiving-card">
               <div className="card-heading"><div><p>PRÓXIMOS 7 DIAS</p><h2>A receber</h2></div><CircleDollarSign size={20} /></div>
-              <strong>R$ 6.420</strong>
-              <div className="receiving-list"><div><span className="avatar avatar--peach">LM</span><p>Loja Mimo <small>Hoje · R$ 1.850</small></p><b>Hoje</b></div><div><span className="avatar avatar--green">BS</span><p>Boutique Solar <small>Amanhã · R$ 2.120</small></p><b>Amanhã</b></div><div><span className="avatar avatar--lilac">MV</span><p>Moda Viva <small>18 set · R$ 2.450</small></p><b>18 set</b></div></div>
+              <strong>{formatCurrency(upcomingReceivablesTotal)}</strong>
+              <div className="receiving-list">
+                {upcomingReceivables.length ? upcomingReceivables.slice(0, 3).map((entry, index) => {
+                  const initials = getInitials(entry.client || entry.description)
+                  const tones = ['avatar--peach', 'avatar--green', 'avatar--lilac']
+                  const dueLabel = localDateISO(entry.parsedDueDate) === todayISO
+                    ? 'Hoje'
+                    : formatOrderDate(entry.dueDate)
+                  return <div key={entry.id}><span className={`avatar ${tones[index % tones.length]}`}>{initials}</span><p>{entry.client || entry.description}<small>{dueLabel} · {formatCurrency(parseCurrency(String(entry.amount)))}</small></p><b>{dueLabel}</b></div>
+                }) : <p className="receiving-empty">Nenhum recebimento previsto para os próximos 7 dias.</p>}
+              </div>
               <button className="card-link" type="button" onClick={() => selectNavigation('Financeiro')}>Ver financeiro <ArrowRight size={14} /></button>
             </article>
           </section>
@@ -479,10 +806,10 @@ export function DashboardPage() {
           </section>
 
           <section className="dashboard-grid dashboard-grid--split dashboard-grid--last">
-            <article className="dashboard-card activity-card"><div className="card-heading"><div><p>EM TEMPO REAL</p><h2>Atividade recente</h2></div><ClipboardList size={19} /></div><div className="activity-list">{activityFeed.slice(0, 4).map(([text, time, type]) => <div key={`${text}-${time}`}><span className={`activity-icon activity-icon--${type}`}>✦</span><p>{text}<small>{time}</small></p></div>)}</div></article>
+            <article className="dashboard-card activity-card"><div className="card-heading"><div><p>EM TEMPO REAL</p><h2>Atividade recente</h2></div><ClipboardList size={19} /></div><div className="activity-list">{activityFeed.slice(0, 4).map(([text, time, type], index) => <div key={`${text}-${time}-${index}`}><span className={`activity-icon activity-icon--${type}`}>✦</span><p>{text}<small>{time}</small></p></div>)}</div></article>
             <article className="dashboard-card calendar-card"><div><p>ORGANIZAÇÃO</p><h2>Seu dia em ordem.</h2><span>Você tem <b>4 tarefas</b> e <b>2 entregas</b> para acompanhar hoje.</span><button type="button" onClick={() => setNotice('Agenda demonstrativa. Ela será conectada ao módulo de pedidos e produção.')}>Abrir agenda <CalendarDays size={16} /></button></div><div className="calendar-art"><i /><i /><i /><i /><i /><i /><i /></div></article>
           </section>
-          </> : <ModuleWorkspace module={activeItem} orders={allOrders} resources={resources} productCatalog={productCatalog} onNewOrder={openOrder} onOpenResource={setResourceDialog} onNotice={setNotice} />}
+          </> : <ModuleWorkspace module={activeItem} orders={allOrders} resources={resources} financialEntries={financialEntries} cashHistory={cashHistory} productCatalog={productCatalog} onNewOrder={openOrder} onUpdateOrderStatus={updateOrderStatus} onUpdatePaymentDate={updatePaymentDate} onMarkFinancialEntryPaid={markFinancialEntryPaid} onOpenResource={setResourceDialog} />}
         </div>
       </section>
 
@@ -501,7 +828,7 @@ function SearchResults({ items, onSelect }) {
   if (!items.length) return <div className="search-results"><p>Nenhum resultado encontrado.</p></div>
 
   return <div className="search-results">
-    {items.map((item) => <button key={item.label} type="button" onClick={() => onSelect(item)}><span>{item.label}</span><small>{item.type}</small></button>)}
+    {items.map((item, index) => <button key={`${item.label}-${item.type}-${index}`} type="button" onClick={() => onSelect(item)}><span>{item.label}</span><small>{item.type}</small></button>)}
   </div>
 }
 
@@ -552,11 +879,14 @@ const productionColumns = [
   ['Concluído'],
 ]
 
-function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder, onOpenResource, onNotice }) {
+function ModuleWorkspace({ module, orders, resources, financialEntries, cashHistory, productCatalog, onNewOrder, onUpdateOrderStatus, onUpdatePaymentDate, onMarkFinancialEntryPaid, onOpenResource }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('Todos')
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [selectedLot, setSelectedLot] = useState(null)
+  const [cashMonth, setCashMonth] = useState(localDateISO().slice(0, 7))
+  const [editingCashId, setEditingCashId] = useState(null)
+  const [cashDateDraft, setCashDateDraft] = useState('')
   const normalizedQuery = query.trim().toLowerCase()
   const filterRows = (rows) => rows.filter((row) => row.join(' ').toLowerCase().includes(normalizedQuery))
 
@@ -569,11 +899,13 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
     const visibleOrders = orders
       .filter((order) => Object.values(order).join(' ').toLowerCase().includes(normalizedQuery))
       .filter((order) => status === 'Todos' || order.status === status)
-    const visibleValue = visibleOrders.reduce((total, order) => total + order.value, 0)
-    const pendingOrders = visibleOrders.filter((order) => order.status !== 'Pago').length
+    const visibleValue = visibleOrders
+      .filter((order) => !['Cancelado', 'Estornado'].includes(order.status) || (status === 'Cancelado' && order.status === 'Cancelado'))
+      .reduce((total, order) => total + order.value, 0)
+    const pendingOrders = visibleOrders.filter(isPendingOrder).length
 
     return <ModuleShell eyebrow="VENDAS" title="Pedidos" description="Acompanhe cada venda do orçamento à entrega." action="Novo pedido" onAction={onNewOrder}>
-      <ModuleControls query={query} setQuery={setQuery} status={status} setStatus={setStatus} options={['Todos', 'Novo', 'Pago', 'A receber', 'Em produção']} />
+      <ModuleControls query={query} setQuery={setQuery} status={status} setStatus={setStatus} options={['Todos', 'Novo', 'A receber', 'Em produção', 'Entregue', 'Pago', 'Cancelado']} />
       <section className="order-summary" aria-label="Resumo dos pedidos filtrados">
         <article><span>Pedidos encontrados</span><strong>{visibleOrders.length}</strong></article>
         <article><span>Valor no período</span><strong>{formatCurrency(visibleValue)}</strong></article>
@@ -587,7 +919,7 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
             : <EmptyState text="Nenhum pedido encontrado com estes filtros." />}
         </div>
       </article>
-      {selectedOrder && <OrderDetailsDialog order={selectedOrder} onClose={() => setSelectedOrder(null)} />}
+      {selectedOrder && <OrderDetailsDialog order={selectedOrder} onClose={() => setSelectedOrder(null)} onUpdateStatus={(nextStatus) => { onUpdateOrderStatus(selectedOrder.id, nextStatus); setSelectedOrder((current) => current ? { ...current, status: nextStatus } : current) }} />}
     </ModuleShell>
   }
 
@@ -602,32 +934,46 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
     const labels = module === 'Clientes' ? ['Cliente', 'Localização', 'Histórico', 'Total comprado', 'Ação'] : ['Produto', 'Categoria', 'Preço', 'Disponível']
     return <ModuleShell eyebrow={module === 'Clientes' ? 'RELACIONAMENTO' : 'CATÁLOGO'} title={module} description={module === 'Clientes' ? 'Tenha a história de compra de cada cliente à mão.' : 'Organize o catálogo e acompanhe o saldo dos seus produtos.'} action={module === 'Clientes' ? 'Novo cliente' : 'Novo produto'} onAction={() => onOpenResource(module)}>
       <ModuleControls query={query} setQuery={setQuery} />
-      <article className={`module-card ${module === 'Clientes' ? 'module-card--clients' : 'module-card--four'}`}><div className="module-table"><div className="module-row module-row--head">{labels.map((label) => <span key={label}>{label}</span>)}</div>{rows.length ? rows.map((row) => <div className="module-row" key={row[0]}><b>{row[0]}</b>{row.slice(1).map((cell) => <span key={cell}>{cell}</span>)}{module === 'Clientes' && <button className="client-order-button" type="button" onClick={() => onNewOrder(row[0])}>Criar pedido</button>}</div>) : <EmptyState text={`Nenhum ${module.toLowerCase().slice(0, -1)} encontrado.`} />}</div></article>
+      <article className={`module-card ${module === 'Clientes' ? 'module-card--clients' : 'module-card--four'}`}><div className="module-table"><div className="module-row module-row--head">{labels.map((label) => <span key={label}>{label}</span>)}</div>{rows.length ? rows.map((row, rowIndex) => <div className="module-row" key={`${row.join('-')}-${rowIndex}`}><b>{row[0]}</b>{row.slice(1).map((cell, cellIndex) => <span key={`${cell}-${cellIndex}`}>{cell}</span>)}{module === 'Clientes' && <button className="client-order-button" type="button" onClick={() => onNewOrder(row[0])}>Criar pedido</button>}</div>) : <EmptyState text={`Nenhum ${module.toLowerCase().slice(0, -1)} encontrado.`} />}</div></article>
     </ModuleShell>
   }
 
   if (module === 'Estoque') {
-    const newRows = resources.Estoque.map((item) => [item.name, item.category, item.amount, `Mínimo: ${item.minimum}`, 'Em dia'])
+    const newRows = resources.Estoque.map((item) => [item.name, item.category, item.amount, `Mínimo: ${item.minimum}`, parseQuantity(item.amount) < parseQuantity(item.minimum) ? 'Baixo' : 'Em dia'])
     const rows = filterRows([...newRows, ...moduleRecords.Estoque])
     return <ModuleShell eyebrow="SUPRIMENTOS" title="Estoque" description="Veja o que precisa ser reposto antes de parar a produção." action="Entrada de estoque" onAction={() => onOpenResource('Estoque')}>
       <ModuleControls query={query} setQuery={setQuery} status={status} setStatus={setStatus} options={['Todos', 'Baixo', 'Em dia']} />
-      <article className="module-card"><div className="module-table"><div className="module-row module-row--head"><span>Item</span><span>Grupo</span><span>Saldo atual</span><span>Ponto de reposição</span><span>Situação</span></div>{rows.filter((row) => status === 'Todos' || row[4] === status).map((row) => <div className="module-row" key={row[0]}><b>{row[0]}</b>{row.slice(1, 4).map((cell) => <span key={cell}>{cell}</span>)}<em className={`module-status module-status--${row[4].toLowerCase().replaceAll(' ', '-')}`}>{row[4]}</em></div>)}</div></article>
+      <article className="module-card"><div className="module-table"><div className="module-row module-row--head"><span>Item</span><span>Grupo</span><span>Saldo atual</span><span>Ponto de reposição</span><span>Situação</span></div>{rows.filter((row) => status === 'Todos' || row[4] === status).map((row, rowIndex) => <div className="module-row" key={`${row.join('-')}-${rowIndex}`}><b>{row[0]}</b>{row.slice(1, 4).map((cell, cellIndex) => <span key={`${cell}-${cellIndex}`}>{cell}</span>)}<em className={`module-status module-status--${row[4].toLowerCase().replaceAll(' ', '-')}`}>{row[4]}</em></div>)}</div></article>
     </ModuleShell>
   }
 
   if (module === 'Produção') {
     return <ModuleShell eyebrow="CHÃO DE FÁBRICA" title="Produção" description="Acompanhe o andamento dos lotes e priorize o que vence hoje." action="Novo lote" onAction={() => onOpenResource('Produção')}>
-      <div className="kanban-board">{productionColumns.map(([stage, ...lots]) => { const createdLots = resources.Produção.filter((item) => item.stage === stage).map((item) => [item.lot, `${item.product} · ${item.quantity} peças`]); const items = [...createdLots, ...lots]; return <section className="kanban-column" key={stage}><header><b>{stage}</b><span>{items.length}</span></header>{items.map(([lot, description]) => <button type="button" className="kanban-card" key={lot} onClick={() => setSelectedLot({ lot, description, stage })}><strong>{lot}</strong><small>{description}</small><i>Ver detalhes →</i></button>)}</section> })}</div>
+      <div className="kanban-board">{productionColumns.map(([stage, ...lots]) => { const createdLots = resources.Produção.filter((item) => item.stage === stage).map((item) => [item.lot, `${item.product} · ${item.quantity} peças`]); const items = [...createdLots, ...lots]; return <section className="kanban-column" key={stage}><header><b>{stage}</b><span>{items.length}</span></header>{items.map(([lot, description], itemIndex) => <button type="button" className="kanban-card" key={`${lot}-${description}-${itemIndex}`} onClick={() => setSelectedLot({ lot, description, stage })}><strong>{lot}</strong><small>{description}</small><i>Ver detalhes →</i></button>)}</section> })}</div>
       {selectedLot && <LotDetailsDialog lot={selectedLot} onClose={() => setSelectedLot(null)} />}
     </ModuleShell>
   }
 
-  const financialEntries = [...resources.Financeiro, ...orders.filter((order) => order.status !== 'Pago').map((order) => ({ id: order.id, description: order.client, dueDate: order.date, amount: order.value, type: 'Recebimento', status: order.status === 'Em produção' ? 'A receber' : order.status }))]
-  const incoming = financialEntries.filter((entry) => entry.type === 'Recebimento').reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
-  const expenses = financialEntries.filter((entry) => entry.type === 'Despesa').reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const pendingEntries = financialEntries.filter((entry) => !['Pago', 'Cancelado', 'Estornado'].includes(entry.status))
+  const pendingReceivables = pendingEntries.filter((entry) => entry.type === 'Recebimento')
+  const overdueReceivables = pendingReceivables.filter((entry) => entry.status === 'Vencido')
+  const onTimeReceivables = pendingReceivables.filter((entry) => entry.status !== 'Vencido')
+  const onTimeReceivableTotal = onTimeReceivables.reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const overdueReceivableTotal = overdueReceivables.reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const totalOpenReceivables = pendingReceivables.reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const monthPayments = cashHistory.filter((entry) => String(entry.paymentDate || '').slice(0, 7) === cashMonth)
+  const monthReceived = monthPayments.filter((entry) => entry.type === 'Recebimento').reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const monthExpenses = monthPayments.filter((entry) => entry.type === 'Despesa').reduce((total, entry) => total + parseCurrency(String(entry.amount)), 0)
+  const monthNet = monthReceived - monthExpenses
+  const monthOptions = Array.from({ length: 12 }, (_, index) => { const date = new Date(); date.setDate(1); date.setMonth(date.getMonth() - index); return { value: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`, label: new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(date) } })
   return <ModuleShell eyebrow="FLUXO DE CAIXA" title="Financeiro" description="Entenda o que entra, o que sai e o que precisa de atenção." action="Novo lançamento" onAction={() => onOpenResource('Financeiro')}>
-    <div className="finance-summary"><article><p>A receber</p><strong>{formatCurrency(incoming)}</strong><span>Lançamentos pendentes</span></article><article><p>Disponível hoje</p><strong>{formatCurrency(incoming - expenses)}</strong><span>Saldo demonstrativo</span></article><article><p>Despesas previstas</p><strong>{formatCurrency(expenses)}</strong><span>Lançamentos cadastrados</span></article></div>
-    <article className="module-card"><div className="module-card-heading"><div><p>LANÇAMENTOS</p><h2>Contas a receber e a pagar</h2></div></div><div className="module-table"><div className="module-row module-row--head"><span>Descrição</span><span>Vencimento</span><span>Tipo</span><span>Valor</span><span>Status</span></div>{financialEntries.length ? financialEntries.map((entry) => <div className="module-row" key={entry.id}><b>{entry.description}</b><span>{entry.dueDate || 'Sem data'}</span><span>{entry.type}</span><span>{formatCurrency(parseCurrency(String(entry.amount)))}</span><em className={`module-status module-status--${entry.type === 'Despesa' ? 'baixo' : 'a-receber'}`}>{entry.type === 'Despesa' ? 'A pagar' : entry.status || 'A receber'}</em></div>) : <EmptyState text="Nenhum lançamento cadastrado." />}</div></article>
+    <div className="finance-summary"><article><p>A receber (no prazo)</p><strong>{formatCurrency(onTimeReceivableTotal)}</strong><span>Contas ainda dentro do vencimento</span></article><article><p>Vencido</p><strong>{formatCurrency(overdueReceivableTotal)}</strong><span>Contas que passaram do vencimento</span></article><article><p>Total em aberto</p><strong>{formatCurrency(totalOpenReceivables)}</strong><span>Total de recebimentos pendentes</span></article></div>
+    <article className="module-card"><div className="module-card-heading"><div><p>LANÇAMENTOS</p><h2>Contas a receber e a pagar</h2></div></div><div className="module-table"><div className="module-row module-row--head"><span>Descrição</span><span>Vencimento</span><span>Tipo</span><span>Valor</span><span>Status / Ação</span></div>{financialEntries.length ? financialEntries.map((entry) => <div className="module-row" key={entry.id}><b>{entry.description}</b><span>{entry.dueDate ? formatOrderDate(entry.dueDate) : 'Sem data'}</span><span>{entry.type}</span><span>{formatCurrency(parseCurrency(String(entry.amount)))}</span><span className="finance-entry-actions"><em className={`module-status module-status--${entry.status.toLowerCase().replaceAll(' ', '-')}`}>{entry.status}</em>{String(entry.id).startsWith('Financeiro-') && entry.status !== 'Pago' && <button type="button" className="client-order-button" onClick={() => onMarkFinancialEntryPaid(entry.id)}>Marcar como pago</button>}</span></div>) : <EmptyState text="Nenhum lançamento cadastrado." />}</div></article>
+    <section className="cash-close-section">
+      <div className="cash-close-heading"><div><p>CONFERÊNCIA FINANCEIRA</p><h2>Fechamento de caixa</h2><span>Histórico dos valores efetivamente recebidos e pagos no mês.</span></div><label>Mês<select value={cashMonth} onChange={(event) => { setCashMonth(event.target.value); setEditingCashId(null); setCashDateDraft('') }}>{monthOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
+      <div className="cash-close-summary"><article><span>Total recebido</span><strong>{formatCurrency(monthReceived)}</strong></article><article><span>Total pago</span><strong>{formatCurrency(monthExpenses)}</strong></article><article><span>Saldo do mês</span><strong>{formatCurrency(monthNet)}</strong></article></div>
+      <article className="module-card"><div className="module-card-heading"><div><p>MOVIMENTAÇÕES CONCLUÍDAS</p><h2>Histórico do mês</h2></div><span>{monthPayments.length} lançamento(s)</span></div><div className="module-table"><div className="module-row cash-history-row cash-history-head"><span>Data</span><span>Descrição</span><span>Tipo</span><span>Valor</span><span>Origem</span></div>{monthPayments.length ? [...monthPayments].sort((a, b) => String(b.paymentDate).localeCompare(String(a.paymentDate))) .map((entry) => { const rowKey = `${entry.source || 'movimento'}:${entry.id}`; return <div className="module-row cash-history-row" key={rowKey}><span>{formatOrderDate(entry.paymentDate)}{entry.dateEstimated && <small className="cash-date-estimated">Data estimada</small>}</span><b>{entry.description}</b><span>{entry.type}</span><strong>{formatCurrency(parseCurrency(String(entry.amount)))}</strong><span>{entry.source || 'Lançamento'}</span><span className="cash-history-actions">{editingCashId === rowKey ? <><input aria-label="Nova data do recebimento" max={localDateISO()} type="date" value={cashDateDraft} onChange={(event) => setCashDateDraft(event.target.value)} /><button type="button" onClick={() => { if (cashDateDraft) { onUpdatePaymentDate(entry, cashDateDraft); setEditingCashId(null); setCashDateDraft('') } }}>Salvar</button><button type="button" onClick={() => { setEditingCashId(null); setCashDateDraft('') }}>Cancelar</button></> : <button type="button" onClick={() => { setEditingCashId(rowKey); setCashDateDraft(entry.paymentDate) }}>Corrigir data</button>}</span></div> }) : <EmptyState text="Nenhuma movimentação concluída neste mês." />}</div></article>
+    </section>
   </ModuleShell>
 }
 
@@ -637,32 +983,34 @@ function ModuleWorkspace({ module, orders, resources, productCatalog, onNewOrder
 
 function OrderRow({ order, onSelect }) {
   const tone = order.status.replaceAll(' ', '-').toLowerCase()
+  const parsedOrderDate = parseOrderDate(order.date)
+  const orderDateLabel = parsedOrderDate && localDateISO(parsedOrderDate) === localDateISO()
+    ? 'Hoje'
+    : formatOrderDate(order.date)
 
   return <button className="module-row order-row" type="button" onClick={() => onSelect(order)} aria-label={`Abrir detalhes do pedido ${order.id}`}>
     <span className="order-identity" data-label="Pedido e cliente"><b>{order.id}</b><small>{order.client}</small></span>
-    <span data-label="Data">{order.date}</span>
+    <span data-label="Data">{orderDateLabel}</span>
     <strong data-label="Valor">{formatCurrency(order.value)}</strong>
     <em data-label="Status" className={`module-status module-status--${tone}`}>{order.status}</em>
   </button>
 }
 
-function OrderDetailsDialog({ order, onClose }) {
+function OrderDetailsDialog({ order, onClose, onUpdateStatus }) {
   return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}>
     <section className="dashboard-dialog order-details-dialog" role="dialog" aria-modal="true" aria-labelledby="order-details-title" onMouseDown={(event) => event.stopPropagation()}>
       <button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar detalhes"><X size={19} /></button>
       <p>DETALHES DO PEDIDO</p>
       <h2 id="order-details-title">{order.id}</h2>
       <span>Prévia local para validar a experiência. Ao integrar, estes dados virão do endpoint de pedidos.</span>
-
       <dl className="order-details-list">
         <div><dt>Cliente</dt><dd>{order.client}</dd></div>
-        <div><dt>Status</dt><dd><em className={`module-status module-status--${order.status.replaceAll(' ', '-').toLowerCase()}`}>{order.status}</em></dd></div>
+        <div className="order-status-editor"><dt>Status do pedido</dt><dd><select aria-label={`Alterar status do pedido ${order.id}`} value={order.status} onChange={(event) => onUpdateStatus(event.target.value)}><option value="Novo">Novo</option><option value="A receber">A receber</option><option value="Em produção">Em produção</option><option value="Entregue">Entregue</option><option value="Pago">Pago</option><option value="Cancelado">Cancelado</option></select></dd></div>
         <div><dt>Produto</dt><dd>{order.product || 'Produto não informado'}</dd></div>
         <div><dt>Quantidade</dt><dd>{order.quantity || 0} unidade(s)</dd></div>
-        <div><dt>Data</dt><dd>{order.date}</dd></div>
+        <div><dt>Data</dt><dd>{formatOrderDate(order.date)}</dd></div>
         <div><dt>Valor</dt><dd>{formatCurrency(order.value)}</dd></div>
       </dl>
-
       <button className="new-order-button" type="button" onClick={onClose}>Voltar para pedidos</button>
     </section>
   </div>
@@ -707,5 +1055,5 @@ function OrderDialog({ onClose, onSubmit, defaultClient, clients, products }) {
   const available = product?.stock || 0
   const orderValue = (product?.price || 0) * quantity
 
-  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog" role="dialog" aria-modal="true" aria-labelledby="new-order-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar"><X size={19} /></button><p>NOVO PEDIDO</p><h2 id="new-order-title">Registre uma venda.</h2><span>Selecione um cliente e um produto já cadastrados. O valor é calculado automaticamente conforme a quantidade.</span><form onSubmit={onSubmit}><label>Cliente<select name="client" defaultValue={defaultClient} required><option value="" disabled>Selecione um cliente</option>{clients.map((client) => <option key={client}>{client}</option>)}</select></label><label>Produto<select name="product" value={productName} onChange={(event) => { setProductName(event.target.value); setQuantity(1) }} required>{products.map((item) => <option key={item.name} value={item.name}>{item.name} · {item.stock} un.</option>)}</select></label><small className="stock-available">Disponível para venda: <b>{available} unidade(s)</b></small><label>Quantidade<input name="quantity" type="number" min="1" max={available} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(available, Number(event.target.value) || 1)))} required /></label><label>Valor do pedido<input name="value" value={formatCurrency(orderValue)} readOnly /></label><button className="new-order-button" type="submit" disabled={!available}>Criar pedido <ArrowRight size={17} /></button></form></section></div>
+  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog" role="dialog" aria-modal="true" aria-labelledby="new-order-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar"><X size={19} /></button><p>NOVO PEDIDO</p><h2 id="new-order-title">Registre uma venda.</h2><span>Selecione um cliente e um produto já cadastrados. O valor é calculado automaticamente conforme a quantidade.</span><form onSubmit={onSubmit}><label>Cliente<select name="client" defaultValue={defaultClient} required><option value="" disabled>Selecione um cliente</option>{clients.map((client, index) => <option key={`${client}-${index}`}>{client}</option>)}</select></label><label>Produto<select name="product" value={productName} onChange={(event) => { setProductName(event.target.value); setQuantity(1) }} required>{products.map((item, index) => <option key={`${item.name}-${index}`} value={item.name}>{item.name} · {item.stock} un.</option>)}</select></label><small className="stock-available">Disponível para venda: <b>{available} unidade(s)</b></small><label>Quantidade<input name="quantity" type="number" min="1" max={available} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(available, Number(event.target.value) || 1)))} required /></label><label>Valor do pedido<input name="value" value={formatCurrency(orderValue)} readOnly /></label><button className="new-order-button" type="submit" disabled={!available}>Criar pedido <ArrowRight size={17} /></button></form></section></div>
 }
