@@ -1,34 +1,63 @@
-from fastapi import APIRouter, HTTPException
+from typing import Literal
 
-from app.services.supabase import supabase
+import httpx
+from fastapi import APIRouter, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from app.core.config import settings
 
 router = APIRouter()
 
-@router.get("/health/database")
+
+class DatabaseConnected(BaseModel):
+    status: Literal["ok"] = "ok"
+    database: Literal["connected"] = "connected"
+
+
+class DatabaseDisconnected(BaseModel):
+    status: Literal["error"] = "error"
+    database: Literal["disconnected"] = "disconnected"
+
+
+@router.get(
+    "/health/database",
+    response_model=DatabaseConnected,
+    summary="Check database availability",
+    description="Checks whether the database is reachable through the Data API.",
+    responses={
+        200: {
+            "description": "Database reachable",
+            "content": {
+                "application/json": {"example": DatabaseConnected().model_dump()}
+            },
+        },
+        503: {
+            "model": DatabaseDisconnected,
+            "description": "Database unavailable",
+            "content": {
+                "application/json": {"example": DatabaseDisconnected().model_dump()}
+            },
+        },
+    },
+)
 def database_health():
     try:
-        result = (
-            supabase
-            .table("parties")
-            .select("id")
-            .limit(1)
-            .execute()
+        # PostgREST executes the query with LIMIT 0, so it reads no business rows.
+        response = httpx.head(
+            f"{settings.supabase_url.rstrip('/')}/rest/v1/parties",
+            params={"select": "id", "limit": "0"},
+            headers={
+                "apikey": settings.supabase_anon_key,
+                "Authorization": f"Bearer {settings.supabase_anon_key}",
+            },
+            timeout=5.0,
+        )
+        response.raise_for_status()
+    except (httpx.HTTPError, httpx.InvalidURL):
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=DatabaseDisconnected().model_dump(),
         )
 
-        return {
-            "status": "ok",
-            "database": "connected",
-            "data": result.data,
-        }
-
-    except Exception as exc:
-        print("====================================")
-        print("ERRO SUPABASE:")
-        print(type(exc).__name__)
-        print(str(exc))
-        print("====================================")
-
-        raise HTTPException(
-            status_code=503,
-            detail=str(exc),
-        ) from exc
+    return DatabaseConnected()
