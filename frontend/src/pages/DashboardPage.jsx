@@ -12,6 +12,7 @@ import {
   Factory,
   LayoutDashboard,
   Menu,
+  MessageCircle,
   Package,
   Plus,
   Search,
@@ -49,14 +50,14 @@ const metrics = [
 const salesBars = [42, 59, 48, 78, 66, 91, 76]
 
 const production = [
-  ['Lote #0251', 'Vestido Aurora · 32 peças', 'Em costura', 'Ateliê Dany', 'amber'],
-  ['Lote #0248', 'Conjunto Lume · 20 peças', 'Revisão', 'Maria Costura', 'violet'],
-  ['Lote #0244', 'Blusa Íris · 48 peças', 'Pronto', 'Ateliê Jô', 'green'],
+  ['Lote #0251', 'Vestido Aurora · 32 peças', 'Em produção', 'Ateliê Dany', 'amber'],
+  ['Lote #0248', 'Conjunto Lume · 20 peças', 'Pronto para expedição', 'Maria Costura', 'violet'],
+  ['Lote #0244', 'Blusa Íris · 48 peças', 'Em conferência', 'Ateliê Jô', 'green'],
 ]
 
 const activities = [
   ['Pedido #1048 foi pago', 'há 8 min', 'payment'],
-  ['Lote #0251 avançou para costura', 'há 24 min', 'production'],
+  ['Lote #0251 avançou para produção', 'há 24 min', 'production'],
   ['Estoque de Tecido Linho atualizado', 'há 1 h', 'inventory'],
   ['Novo cliente: Loja Solar', 'há 2 h', 'customer'],
 ]
@@ -336,9 +337,14 @@ export function DashboardPage() {
   const [paymentEvents, setPaymentEvents] = useState(initialDemo.payments)
   const [orderClient, setOrderClient] = useState('')
   const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [isSidebarProfileOpen, setIsSidebarProfileOpen] = useState(false)
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
   const [apiStatus, setApiStatus] = useState('checking')
   const menuButtonRef = useRef(null)
   const profileMenuRef = useRef(null)
+  const notificationRef = useRef(null)
+  const sidebarProfileRef = useRef(null)
+  const helpRef = useRef(null)
 
   const displayName = user?.full_name || user?.email || 'Sua conta'
   const organizationName = user?.organization?.name || 'Sua empresa'
@@ -366,6 +372,17 @@ export function DashboardPage() {
     }))
     return created
   }, [orders, resources.Produtos])
+  const productionLots = useMemo(() => getProductionLots(resources), [resources])
+  // Fonte temporária das pendências. Quando o backend entrar, basta substituir
+  // esta derivação pelo contrato de notificações sem alterar o painel.
+  const notificationItems = useMemo(() => {
+    const lowStock = resources.Estoque.filter((item) => parseQuantity(item.amount) < parseQuantity(item.minimum))
+    const pendingReview = productionLots.filter((item) => item.stage === 'Em conferência')
+    return [
+      ...(lowStock.length ? [{ id: 'low-stock', module: 'Estoque', title: `${lowStock.length} ${lowStock.length === 1 ? 'item está' : 'itens estão'}`, description: 'abaixo do estoque mínimo.' }] : []),
+      ...pendingReview.map((lot) => ({ id: `review-${lot.lot}`, module: 'Produção', title: lot.lot, description: 'aguarda conferência.' })),
+    ]
+  }, [productionLots, resources.Estoque])
   const allOrders = useMemo(() => {
     const byId = new Map()
     for (const order of [...baseOrders, ...orders]) {
@@ -519,6 +536,8 @@ export function DashboardPage() {
       setIsMobileSearchOpen(false)
       setIsNotificationsOpen(false)
       setIsProfileOpen(false)
+      setIsSidebarProfileOpen(false)
+      setIsHelpOpen(false)
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -526,15 +545,21 @@ export function DashboardPage() {
   }, [isMenuOpen])
 
   useEffect(() => {
-    if (!isProfileOpen) return undefined
-
+    if (!isProfileOpen && !isNotificationsOpen && !isSidebarProfileOpen && !isHelpOpen) return undefined
     function handlePointerDown(event) {
       if (!profileMenuRef.current?.contains(event.target)) setIsProfileOpen(false)
+      if (!notificationRef.current?.contains(event.target)) setIsNotificationsOpen(false)
+      if (!sidebarProfileRef.current?.contains(event.target)) setIsSidebarProfileOpen(false)
+      if (!helpRef.current?.contains(event.target)) setIsHelpOpen(false)
     }
 
     document.addEventListener('mousedown', handlePointerDown)
-    return () => document.removeEventListener('mousedown', handlePointerDown)
-  }, [isProfileOpen])
+    document.addEventListener('focusin', handlePointerDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('focusin', handlePointerDown)
+    }
+  }, [isHelpOpen, isNotificationsOpen, isProfileOpen, isSidebarProfileOpen])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -556,6 +581,10 @@ export function DashboardPage() {
   function selectNavigation(label) {
     setActiveItem(label)
     setIsMenuOpen(false)
+    setIsNotificationsOpen(false)
+    setIsProfileOpen(false)
+    setIsSidebarProfileOpen(false)
+    setIsHelpOpen(false)
   }
 
   function selectSearchItem(item) {
@@ -722,12 +751,52 @@ function markFinancialEntryPaid(entryId) {
     return ''
   }
 
+  function moveLot(lotCode, nextStage) {
+    if (!productionStages.includes(nextStage)) return
+    const currentLot = getProductionLots(resources).find((item) => lotKey(item.lot) === lotKey(lotCode))
+    if (!currentLot || currentLot.stage === nextStage) return
+
+    const changedAt = new Date().toISOString()
+    const updatedLot = {
+      ...currentLot,
+      stage: nextStage,
+      updatedAt: changedAt,
+      stageHistory: [...(currentLot.stageHistory || []), { from: currentLot.stage, to: nextStage, at: changedAt }],
+    }
+    setResources((current) => ({
+      ...current,
+      Produção: [updatedLot, ...(current.Produção || []).filter((item) => lotKey(item.lot) !== lotKey(lotCode))],
+    }))
+    setActivityFeed((currentFeed) => [
+      [`${currentLot.lot} movido para ${nextStage}`, 'agora', 'production'],
+      ...currentFeed,
+    ])
+    setNotice(`${currentLot.lot} movido para ${nextStage}.`)
+  }
+
   function submitResource(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const type = resourceDialog
     const entry = Object.fromEntries(form.entries())
     const entryId = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+    if (type === 'Produção') {
+      entry.lot = String(entry.lot || '').trim()
+      entry.product = String(entry.product || '').trim()
+      entry.quantity = Number(entry.quantity)
+      if (!entry.lot || !entry.product || !Number.isInteger(entry.quantity) || entry.quantity <= 0) {
+        setNotice('Informe código, produto e uma quantidade inteira maior que zero para criar o lote.')
+        return
+      }
+      if (productionLots.some((item) => lotKey(item.lot) === lotKey(entry.lot))) {
+        setNotice(`Já existe um lote com o código ${entry.lot}.`)
+        return
+      }
+      entry.stage = productionStages.includes(entry.stage) ? entry.stage : productionStages[0]
+      entry.createdAt = new Date().toISOString()
+      entry.stageHistory = [{ from: null, to: entry.stage, at: entry.createdAt }]
+    }
 
     if (['Estoque', 'EstoqueSaida', 'EstoqueAjuste'].includes(type)) {
       const mode = type === 'EstoqueSaida' ? 'Saída' : type === 'EstoqueAjuste' ? 'Ajuste' : 'Entrada'
@@ -810,22 +879,16 @@ function markFinancialEntryPaid(entryId) {
           ))}
         </nav>
 
-        <div className="sidebar-help">
-          <span>✦</span>
-          <strong>Precisa de ajuda?</strong>
-          <p>Fale com a equipe da Secco.</p>
-          <a href="https://wa.me/5581995718479" target="_blank" rel="noreferrer">
-            Abrir WhatsApp →
-          </a>
-        </div>
-
-        <div className="sidebar-company">
-          <span>{getInitials(organizationName)}</span>
-          <div>
-            <b>{organizationName}</b>
-            <small>{roleLabel}</small>
-          </div>
-          <ChevronDown size={15} />
+        <div className="sidebar-profile-wrap" ref={sidebarProfileRef}>
+          <button className="sidebar-company" type="button" onClick={() => { setIsSidebarProfileOpen((open) => !open); setIsNotificationsOpen(false); setIsProfileOpen(false) }} aria-expanded={isSidebarProfileOpen} aria-controls="sidebar-profile-menu">
+            <span>{getInitials(displayName)}</span>
+            <div>
+              <b>{displayName}</b>
+              <small>{roleLabel}</small>
+            </div>
+            <ChevronDown size={15} />
+          </button>
+          {isSidebarProfileOpen && <div className="sidebar-profile-menu" id="sidebar-profile-menu"><b>{displayName}</b><small>{user?.email}</small><small>{organizationName}</small><button type="button" onClick={handleLogout}>Sair</button></div>}
         </div>
       </aside>
 
@@ -846,18 +909,18 @@ function markFinancialEntryPaid(entryId) {
             <button className="dashboard-mobile-search-button" type="button" aria-label="Buscar no sistema" onClick={() => setIsMobileSearchOpen(true)}>
               <Search size={19} />
             </button>
-            <div className="notification-wrap">
-            <button className="notification-button" type="button" onClick={() => setIsNotificationsOpen(!isNotificationsOpen)} aria-label="Notificações">
+            <div className="notification-wrap" ref={notificationRef}>
+            <button className="notification-button" type="button" onClick={() => { setIsNotificationsOpen((open) => !open); setIsProfileOpen(false); setIsSidebarProfileOpen(false) }} aria-label={notificationItems.length ? `Notificações: ${notificationItems.length} pendência(s)` : 'Notificações'} aria-expanded={isNotificationsOpen} aria-controls="notification-panel">
               <Bell size={19} />
-              <i />
+              {notificationItems.length > 0 && <i />}
             </button>
-            {isNotificationsOpen && <div className="notification-panel"><div><b>Notificações</b><button type="button" onClick={() => setIsNotificationsOpen(false)}><X size={14} /></button></div><p><strong>8 itens</strong> estão abaixo do estoque mínimo.</p><p><strong>Lote #0251</strong> precisa de revisão até amanhã.</p><a href="#estoque" onClick={() => setIsNotificationsOpen(false)}>Ver pendências →</a></div>}
+            {isNotificationsOpen && <div className="notification-panel" id="notification-panel"><div><b>Notificações</b><button type="button" onClick={() => setIsNotificationsOpen(false)} aria-label="Fechar notificações"><X size={14} /></button></div>{notificationItems.length ? <>{notificationItems.map((item) => <button className="notification-panel__item" type="button" key={item.id} onClick={() => { selectNavigation(item.module); setIsNotificationsOpen(false) }}><strong>{item.title}</strong> {item.description}</button>)}<button className="notification-panel__link" type="button" onClick={() => { selectNavigation(notificationItems[0].module); setIsNotificationsOpen(false) }}>Ver pendências <ArrowRight size={13} /></button></> : <p>Nenhuma pendência no momento.</p>}</div>}
             </div>
             <div className="profile-menu-wrap" ref={profileMenuRef}>
               <button
                 className="profile-button"
                 type="button"
-                onClick={() => setIsProfileOpen((open) => !open)}
+                onClick={() => { setIsProfileOpen((open) => !open); setIsNotificationsOpen(false); setIsSidebarProfileOpen(false) }}
                 aria-expanded={isProfileOpen}
                 aria-controls="profile-menu"
               >
@@ -947,9 +1010,16 @@ function markFinancialEntryPaid(entryId) {
             <article className="dashboard-card activity-card"><div className="card-heading"><div><p>EM TEMPO REAL</p><h2>Atividade recente</h2></div><ClipboardList size={19} /></div><div className="activity-list">{activityFeed.slice(0, 4).map(([text, time, type], index) => <div key={`${text}-${time}-${index}`}><span className={`activity-icon activity-icon--${type}`}>✦</span><p>{text}<small>{time}</small></p></div>)}</div></article>
             <article className="dashboard-card calendar-card"><div><p>ORGANIZAÇÃO</p><h2>Seu dia em ordem.</h2><span>Você tem <b>4 tarefas</b> e <b>2 entregas</b> para acompanhar hoje.</span><button type="button" onClick={() => setNotice('Agenda demonstrativa. Ela será conectada ao módulo de pedidos e produção.')}>Abrir agenda <CalendarDays size={16} /></button></div><div className="calendar-art"><i /><i /><i /><i /><i /><i /><i /></div></article>
           </section>
-          </> : <ModuleWorkspace module={activeItem} orders={allOrders} resources={resources} stockMovements={stockMovements} financialEntries={financialEntries} cashHistory={cashHistory} productCatalog={productCatalog} onNewOrder={openOrder} onUpdateOrderStatus={updateOrderStatus} onUpdatePaymentDate={updatePaymentDate} onMarkFinancialEntryPaid={markFinancialEntryPaid} onAdjustProductStock={adjustProductStock} onOpenResource={setResourceDialog} />}
+          </> : <ModuleWorkspace module={activeItem} orders={allOrders} resources={resources} productionLots={productionLots} stockMovements={stockMovements} financialEntries={financialEntries} cashHistory={cashHistory} productCatalog={productCatalog} onNewOrder={openOrder} onUpdateOrderStatus={updateOrderStatus} onUpdatePaymentDate={updatePaymentDate} onMarkFinancialEntryPaid={markFinancialEntryPaid} onAdjustProductStock={adjustProductStock} onMoveLot={moveLot} onOpenResource={setResourceDialog} />}
         </div>
       </section>
+
+      <div className="help-fab-wrap" ref={helpRef}>
+        {isHelpOpen && <div className="help-fab-menu" id="help-options" role="dialog" aria-label="Opções de ajuda"><b>Precisa de ajuda?</b><span>Fale com nossa equipe quando precisar.</span><a href="https://wa.me/5581995718479" target="_blank" rel="noreferrer"><MessageCircle size={16} /> Abrir WhatsApp</a><button type="button" onClick={() => { setNotice('A Central de ajuda será disponibilizada com a integração de suporte.'); setIsHelpOpen(false) }}>Central de ajuda</button></div>}
+        <button className="help-fab" type="button" onClick={() => { setIsHelpOpen((open) => !open); setIsNotificationsOpen(false); setIsProfileOpen(false); setIsSidebarProfileOpen(false) }} aria-label="Abrir ajuda" aria-expanded={isHelpOpen} aria-controls="help-options">
+          <MessageCircle size={22} />
+        </button>
+      </div>
 
       {isOrderOpen && <OrderDialog onClose={() => { setIsOrderOpen(false); setOrderClient('') }} onSubmit={submitOrder} defaultClient={orderClient} clients={resources.Clientes.map((item) => item.name)} products={productCatalog} />}
       {resourceDialog && <ResourceDialog type={resourceDialog} resources={resources} onClose={() => setResourceDialog(null)} onSubmit={submitResource} />}
@@ -987,20 +1057,52 @@ function MobileSearchDialog({ query, results, onClose, onQueryChange, onSelect }
   </section>
 }
 
-const productionColumns = [
-  ['A enviar', ['Lote #0254', 'Saia Brisa · 24 peças']],
-  ['Enviado', ['Lote #0256', 'Vestido Nara · 16 peças']],
-  ['Em costura', ['Lote #0251', 'Vestido Aurora · 32 peças'], ['Lote #0253', 'Blusa Íris · 48 peças']],
-  ['Pronto para coleta', ['Lote #0248', 'Conjunto Lume · 20 peças']],
-  ['Conferência', ['Lote #0244', 'Blusa Íris · 48 peças']],
-  ['Concluído'],
+const productionStages = ['Planejamento', 'Aguardando envio à facção', 'Em produção', 'Em conferência', 'Pronto para expedição', 'Enviado ao cliente', 'Entregue', 'Cancelado']
+
+const legacyProductionStages = {
+  'A enviar': 'Aguardando envio à facção',
+  Enviado: 'Em produção',
+  'Em costura': 'Em produção',
+  'Pronto para coleta': 'Pronto para expedição',
+  Conferência: 'Em conferência',
+  Concluído: 'Entregue',
+}
+
+function normalizeProductionStage(stage) {
+  return legacyProductionStages[stage] || (productionStages.includes(stage) ? stage : 'Planejamento')
+}
+
+// Os lotes iniciais seguem o mesmo contrato dos lotes criados no formulário.
+// Uma alteração salva uma cópia em resources.Produção, sem alterar o seed.
+const productionSeed = [
+  { lot: 'Lote #0254', product: 'Saia Brisa', quantity: 24, stage: 'Planejamento' },
+  { lot: 'Lote #0256', product: 'Vestido Nara', quantity: 16, stage: 'Aguardando envio à facção' },
+  { lot: 'Lote #0251', product: 'Vestido Aurora', quantity: 32, stage: 'Em produção' },
+  { lot: 'Lote #0253', product: 'Blusa Íris', quantity: 48, stage: 'Em produção' },
+  { lot: 'Lote #0248', product: 'Conjunto Lume', quantity: 20, stage: 'Pronto para expedição' },
+  { lot: 'Lote #0244', product: 'Blusa Íris', quantity: 48, stage: 'Em conferência' },
 ]
 
-function ModuleWorkspace({ module, orders, resources, stockMovements, financialEntries, cashHistory, productCatalog, onNewOrder, onUpdateOrderStatus, onUpdatePaymentDate, onMarkFinancialEntryPaid, onAdjustProductStock, onOpenResource }) {
+function lotKey(lot) {
+  return String(lot || '').trim().toLowerCase()
+}
+
+function getProductionLots(resources) {
+  const saved = Array.isArray(resources.Produção) ? resources.Produção : []
+  const savedByLot = new Map(saved.map((item) => [lotKey(item.lot), { ...item, stage: normalizeProductionStage(item.stage) }]))
+  const seededKeys = new Set(productionSeed.map((item) => lotKey(item.lot)))
+  return [
+    ...productionSeed.map((item) => savedByLot.get(lotKey(item.lot)) || item),
+    ...saved.filter((item) => !seededKeys.has(lotKey(item.lot))),
+  ]
+}
+
+function ModuleWorkspace({ module, orders, resources, productionLots, stockMovements, financialEntries, cashHistory, productCatalog, onNewOrder, onUpdateOrderStatus, onUpdatePaymentDate, onMarkFinancialEntryPaid, onAdjustProductStock, onMoveLot, onOpenResource }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('Todos')
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [selectedLot, setSelectedLot] = useState(null)
+  const [draggedLot, setDraggedLot] = useState(null)
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [cashMonth, setCashMonth] = useState(localDateISO().slice(0, 7))
   const [editingCashId, setEditingCashId] = useState(null)
@@ -1082,9 +1184,10 @@ function ModuleWorkspace({ module, orders, resources, stockMovements, financialE
   }
 
   if (module === 'Produção') {
-    return <ModuleShell eyebrow="CHÃO DE FÁBRICA" title="Produção" description="Acompanhe o andamento dos lotes e priorize o que vence hoje." action="Novo lote" onAction={() => onOpenResource('Produção')}>
-      <div className="kanban-board">{productionColumns.map(([stage, ...lots]) => { const createdLots = resources.Produção.filter((item) => item.stage === stage).map((item) => [item.lot, `${item.product} · ${item.quantity} peças`]); const items = [...createdLots, ...lots]; return <section className="kanban-column" key={stage}><header><b>{stage}</b><span>{items.length}</span></header>{items.map(([lot, description], itemIndex) => <button type="button" className="kanban-card" key={`${lot}-${description}-${itemIndex}`} onClick={() => setSelectedLot({ lot, description, stage })}><strong>{lot}</strong><small>{description}</small><i>Ver detalhes →</i></button>)}</section> })}</div>
-      {selectedLot && <LotDetailsDialog lot={selectedLot} onClose={() => setSelectedLot(null)} />}
+    return <ModuleShell eyebrow="CHÃO DE FÁBRICA" title="Produção" description="Arraste um lote entre as etapas ou abra os detalhes para atualizar sua etapa." action="Novo lote" onAction={() => onOpenResource('Produção')}>
+      <p className="kanban-help">Use arrastar e soltar para mover. No celular ou pelo teclado, abra o lote e escolha a nova etapa.</p>
+      <div className="kanban-board">{productionStages.map((stage) => { const items = productionLots.filter((item) => item.stage === stage); return <section className={`kanban-column ${draggedLot ? 'is-drop-target' : ''}`} key={stage} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (draggedLot) { onMoveLot(draggedLot.lot, stage); setSelectedLot((current) => current?.lot === draggedLot.lot ? { ...current, stage } : current) } setDraggedLot(null) }}><header><b>{stage}</b><span>{items.length}</span></header>{items.map((lot) => <button type="button" draggable className="kanban-card" key={lot.lot} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', lot.lot); setDraggedLot(lot) }} onDragEnd={() => setDraggedLot(null)} onClick={() => setSelectedLot(lot)}><strong>{lot.lot}</strong><small>{lot.product} · {lot.quantity} peças</small><i>Ver detalhes e mover →</i></button>)}</section> })}</div>
+      {selectedLot && <LotDetailsDialog lot={selectedLot} stages={productionStages} onClose={() => setSelectedLot(null)} onMove={(nextStage) => { onMoveLot(selectedLot.lot, nextStage); setSelectedLot((current) => current ? { ...current, stage: nextStage } : current) }} />}
     </ModuleShell>
   }
 
@@ -1150,8 +1253,10 @@ function OrderDetailsDialog({ order, onClose, onUpdateStatus }) {
   </div>
 }
 
-function LotDetailsDialog({ lot, onClose }) {
-  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog order-details-dialog" role="dialog" aria-modal="true" aria-labelledby="lot-details-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar detalhes"><X size={19} /></button><p>DETALHES DO LOTE</p><h2 id="lot-details-title">{lot.lot}</h2><span>Prévia local para validar o acompanhamento da produção.</span><dl className="order-details-list"><div><dt>Produto</dt><dd>{lot.description}</dd></div><div><dt>Etapa atual</dt><dd>{lot.stage}</dd></div><div><dt>Quantidade aprovada</dt><dd>A definir na integração</dd></div><div><dt>Perdas</dt><dd>0 peça</dd></div></dl><button className="new-order-button" type="button" onClick={onClose}>Voltar para produção</button></section></div>
+function LotDetailsDialog({ lot, stages, onClose, onMove }) {
+  const [nextStage, setNextStage] = useState(lot.stage)
+  const history = [...(lot.stageHistory || [])].reverse()
+  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog order-details-dialog" role="dialog" aria-modal="true" aria-labelledby="lot-details-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar detalhes"><X size={19} /></button><p>DETALHES DO LOTE</p><h2 id="lot-details-title">{lot.lot}</h2><span>Atualize a etapa deste lote. A alteração fica salva neste navegador enquanto a integração não entra.</span><dl className="order-details-list"><div><dt>Produto</dt><dd>{lot.product}</dd></div><div><dt>Etapa atual</dt><dd>{lot.stage}</dd></div><div><dt>Quantidade aprovada</dt><dd>{lot.quantity} peça(s)</dd></div><div><dt>Última atualização</dt><dd>{lot.updatedAt ? formatOrderDate(lot.updatedAt.slice(0, 10)) : 'Ainda não movimentado'}</dd></div></dl><label className="lot-stage-editor">Nova etapa<select aria-label={`Alterar etapa do ${lot.lot}`} value={nextStage} onChange={(event) => setNextStage(event.target.value)}>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select></label><button className="new-order-button" type="button" disabled={nextStage === lot.stage} onClick={() => onMove(nextStage)}>Salvar etapa <ArrowRight size={17} /></button>{history.length > 0 && <div className="lot-history"><b>Últimas movimentações</b>{history.slice(0, 3).map((item, index) => <small key={`${item.at}-${index}`}>{item.from ? `${item.from} para ${item.to}` : `Criado em ${item.to}`} · {formatOrderDate(item.at.slice(0, 10))}</small>)}</div>}<button className="dialog-link-button" type="button" onClick={onClose}>Voltar para produção</button></section></div>
 }
 
 function ModuleShell({ eyebrow, title, description, action, onAction, children }) {
@@ -1278,7 +1383,7 @@ function ResourceDialog({ type, resources, onClose, onSubmit }) {
   const content = {
     Clientes: { title: 'Novo cliente', text: 'Cadastre quem compra de você para usar nos pedidos.', fields: <><DialogField name="name" label="Nome ou empresa" placeholder="Ex.: Loja Mimo" /><DialogField name="city" label="Cidade" placeholder="Ex.: Recife, PE" /><DialogField name="phone" label="WhatsApp" placeholder="(81) 99999-9999" /></> },
     Produtos: { title: 'Novo produto', text: 'Inclua um produto no catálogo da sua operação.', fields: <><DialogField name="name" label="Nome do produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="category" label="Categoria" placeholder="Ex.: Vestidos" /><DialogField name="price" label="Preço de venda" placeholder="Ex.: 289,00" /><DialogField name="stock" label="Quantidade inicial" type="number" placeholder="0" /></> },
-    'Produção': { title: 'Novo lote', text: 'Crie um lote para acompanhar o fluxo de produção.', fields: <><DialogField name="lot" label="Código do lote" placeholder="Ex.: Lote #0257" /><DialogField name="product" label="Produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="quantity" label="Quantidade de peças" type="number" placeholder="0" /><label>Etapa inicial<select name="stage" defaultValue="A enviar"><option>A enviar</option><option>Enviado</option><option>Em costura</option><option>Pronto para coleta</option><option>Conferência</option><option>Concluído</option></select></label></> },
+    'Produção': { title: 'Novo lote', text: 'Crie um lote para acompanhar o fluxo de produção.', fields: <><DialogField name="lot" label="Código do lote" placeholder="Ex.: Lote #0257" /><DialogField name="product" label="Produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="quantity" label="Quantidade de peças" type="number" placeholder="0" /><label>Etapa inicial<select name="stage" defaultValue="Planejamento">{productionStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label></> },
     Financeiro: { title: 'Novo lançamento', text: 'Registre um recebimento ou despesa para o seu controle.', fields: <><DialogField name="description" label="Descrição" placeholder="Ex.: Pedido Loja Mimo" /><DialogField name="dueDate" label="Vencimento" type="date" /><DialogField name="amount" label="Valor" placeholder="Ex.: 1.850,00" /><label>Tipo<select name="type" defaultValue="Recebimento"><option>Recebimento</option><option>Despesa</option></select></label></> },
   }[type]
 

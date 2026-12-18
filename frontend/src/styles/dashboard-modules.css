@@ -33,13 +33,22 @@
 .finance-summary strong { color: #173b37; display: block; font-size: 25px; }
 .finance-summary span { color: #438b70; display: block; font-size: 12px; margin-top: 8px; }
 .kanban-board { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(190px, 1fr)); overflow-x: auto; padding-bottom: 8px; }
+.kanban-help { color: #64716e; font-size: 13px; margin: 0; }
 .kanban-column { background: #edf2ef; border-radius: 12px; min-height: 270px; padding: 13px; }
+.kanban-column.is-drop-target { outline: 2px dashed #5a8a7a; outline-offset: -4px; }
 .kanban-column header { align-items: center; color: #173b37; display: flex; justify-content: space-between; margin-bottom: 12px; }
 .kanban-column header span { background: #d4e5dc; border-radius: 50%; font-size: 12px; padding: 3px 8px; }
 .kanban-card { background: #fff; border: 1px solid #e1e8e5; border-radius: 10px; color: #173b37; cursor: pointer; display: grid; gap: 6px; margin-bottom: 10px; padding: 14px; text-align: left; transition: transform .18s ease, box-shadow .18s ease; width: 100%; }
 .kanban-card:hover { box-shadow: 0 8px 20px rgb(23 59 55 / 10%); transform: translateY(-2px); }
+.kanban-card:focus-visible { outline: 3px solid #e97845; outline-offset: 2px; }
 .kanban-card small { color: #697f7b; line-height: 1.4; }
 .kanban-card i { color: #e97845; font-size: 11px; font-style: normal; font-weight: 700; margin-top: 5px; }
+.lot-stage-editor { color: #365a54; display: grid; font-size: 12px; font-weight: 700; gap: 6px; margin: 0 0 14px; }
+.lot-stage-editor select { width: 100%; }
+.lot-history { border-top: 1px solid #e1e8e5; display: grid; gap: 6px; margin-top: 18px; padding-top: 14px; }
+.lot-history b { color: #173b37; font-size: 12px; }
+.lot-history small { color: #64716e; font-size: 11px; }
+.dialog-link-button { align-self: start; background: transparent; border: 0; color: #356e5b; cursor: pointer; font: 700 12px var(--font); margin-top: 16px; padding: 8px 0; }
 .dashboard-dialog select { background: #fff; border: 1px solid #dce3df; border-radius: 7px; font: inherit; padding: 11px; }
 @media (max-width: 900px) { .finance-summary { grid-template-columns: 1fr; } .module-card { overflow-x: auto; } }
 @media (max-width: 620px) { .module-heading { align-items: flex-start; flex-direction: column; } .module-heading .new-order-button { width: 100%; justify-content: center; } .module-controls { align-items: stretch; flex-direction: column; } .module-controls label { max-width: none; } .module-controls select { width: 100%; } .module-row { padding: 0 16px; } }
