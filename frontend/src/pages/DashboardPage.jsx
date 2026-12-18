@@ -21,16 +21,13 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { checkHealth } from '../services/health'
+import { loadDashboardDemo, saveDashboardDemo } from '../services/dashboard-demo-repository'
 // Estilos globais do dashboard demonstrativo. Ficam aqui, e não em main.jsx,
 // para não alcançarem Landing, Login e Design System.
 import '../styles/dashboard.css'
 import '../styles/dashboard-interactions.css'
 import '../styles/dashboard-modules.css'
 import '../styles/dashboard-demo.css'
-
-const STORAGE_KEY = 'fio-dashboard-demo-orders'
-const RESOURCE_STORAGE_KEY = 'fio-dashboard-demo-resources'
-const PAYMENT_STORAGE_KEY = 'fio-dashboard-demo-payments'
 
 const navigation = [
   [LayoutDashboard, 'Visão geral'],
@@ -204,38 +201,118 @@ function getFirstName(value) {
   return first || 'você'
 }
 
-function loadDemoOrders() {
+function hydrateStockMovements(saved, resources) {
   try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY)) || []
+    const current = Array.isArray(saved) ? saved : []
+    // Versões anteriores guardavam movimentos dentro de cada item. Migra-os
+    // uma única vez para o histórico central sem apagar os dados antigos.
+    const legacy = (resources.Estoque || []).flatMap((item) => (item.movements || []).map((movement, index) => {
+      const quantity = Number(movement.quantity) || 0
+      const nextBalance = parseQuantity(item.amount)
+      const type = movement.type || 'Entrada'
+      const previousBalance = type === 'Entrada' ? Math.max(0, nextBalance - quantity) : nextBalance
+      const moment = new Date(movement.date || item.updatedAt || item.createdAt || Date.now())
+      return {
+        id: movement.id || `legacy-stock-${item.id}-${index}`,
+        createdAt: moment.toISOString(),
+        date: localDateISO(moment),
+        time: new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(moment),
+        itemId: item.id,
+        itemName: item.name,
+        category: item.category || 'Geral',
+        type,
+        quantity,
+        unit: movement.unit || getStockUnit(item),
+        previousBalance,
+        nextBalance,
+        note: movement.note || '',
+        responsible: movement.responsible || '',
+      }
+    }))
+    const knownIds = new Set(current.map((movement) => movement.id))
+    return [...current, ...legacy.filter((movement) => !knownIds.has(movement.id))]
   } catch {
     return []
   }
 }
 
-function loadDemoPayments() {
-  try {
-    return JSON.parse(window.localStorage.getItem(PAYMENT_STORAGE_KEY)) || []
-  } catch {
-    return []
+function getStockUnit(item, fallback = 'unidades') {
+  return item?.unit || String(item?.amount || '').replace(/^\s*[\d.,]+\s*/, '').trim() || fallback
+}
+
+function createStockMovement({ item, type, quantity, previousBalance, note, responsible }) {
+  const timestamp = new Date().toISOString()
+  return {
+    id: `stock-mov-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: timestamp,
+    date: localDateISO(new Date(timestamp)),
+    time: new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(timestamp)),
+    itemId: item.id,
+    itemName: item.name,
+    category: item.category || 'Geral',
+    type,
+    quantity,
+    unit: getStockUnit(item),
+    previousBalance,
+    nextBalance: type === 'Entrada' || type === 'Ajuste positivo' ? previousBalance + quantity : previousBalance - quantity,
+    note: String(note || '').trim(),
+    responsible: responsible || '',
   }
 }
 
-function loadDemoResources() {
-  const empty = { Clientes: [], Produtos: [], Estoque: [], Produção: [], Financeiro: [] }
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(RESOURCE_STORAGE_KEY)) || empty
-    // Corrige IDs repetidos de lançamentos antigos sem apagar os dados salvos.
-    const financeIds = new Set()
-    const finance = (Array.isArray(saved.Financeiro) ? saved.Financeiro : []).map((item, index) => {
-      let id = item.id || `Financeiro-recuperado-${index}`
-      if (financeIds.has(id)) id = `${id}-recuperado-${index}`
-      financeIds.add(id)
-      return { ...item, id }
-    })
-    return { ...empty, ...saved, Financeiro: finance }
-  } catch {
-    return empty
+function applyStockMovement(currentResources, payload) {
+  const { mode, itemId, name, category, unit, quantity, correctBalance, minimum, note, responsible } = payload
+  const stock = currentResources.Estoque || []
+  const selected = stock.find((item) => String(item.id) === String(itemId))
+  const normalizedName = String(name || '').trim()
+  const existingByName = !selected && normalizedName
+    ? stock.find((item) => String(item.name || '').trim().toLowerCase() === normalizedName.toLowerCase())
+    : null
+  const item = selected || existingByName
+  const amount = Number(quantity)
+
+  if (mode === 'Entrada' && !item && (!normalizedName || !Number.isFinite(amount) || amount <= 0)) {
+    return { resources: currentResources, error: 'Informe um novo item e uma quantidade maior que zero.' }
   }
+  if (!item && mode !== 'Entrada') return { resources: currentResources, error: 'Selecione um item de estoque.' }
+
+  const baseItem = item || {
+    id: `Estoque-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name: normalizedName,
+    category: String(category || 'Geral').trim() || 'Geral',
+    unit: unit || 'unidades',
+    minimum: `${Number(minimum) || 0} ${unit || 'unidades'}`,
+  }
+  const previousBalance = item ? parseQuantity(item.amount) : 0
+  let movementType = mode
+  let movementQuantity = amount
+
+  if (mode === 'Ajuste') {
+    const target = Number(correctBalance)
+    if (!Number.isFinite(target) || target < 0) return { resources: currentResources, error: 'Informe um saldo correto igual ou maior que zero.' }
+    if (target === previousBalance) return { resources: currentResources, error: 'O saldo informado é igual ao saldo atual. Nenhum ajuste foi feito.' }
+    movementType = target > previousBalance ? 'Ajuste positivo' : 'Ajuste negativo'
+    movementQuantity = Math.abs(target - previousBalance)
+  } else if (!Number.isFinite(amount) || amount <= 0) {
+    return { resources: currentResources, error: 'Informe uma quantidade maior que zero.' }
+  }
+
+  if (mode === 'Saída' && amount > previousBalance) {
+    return { resources: currentResources, error: `Saldo insuficiente. Disponível: ${previousBalance} ${getStockUnit(baseItem)}.` }
+  }
+
+  const movement = createStockMovement({ item: baseItem, type: movementType, quantity: movementQuantity, previousBalance, note, responsible })
+  const updatedItem = {
+    ...baseItem,
+    unit: getStockUnit(baseItem, unit || 'unidades'),
+    amount: `${movement.nextBalance} ${getStockUnit(baseItem, unit || 'unidades')}`,
+    minimum: minimum !== undefined && minimum !== '' ? `${Number(minimum) || 0} ${getStockUnit(baseItem, unit || 'unidades')}` : baseItem.minimum,
+    updatedAt: movement.createdAt,
+  }
+  const nextStock = item
+    ? stock.map((record) => String(record.id) === String(item.id) ? updatedItem : record)
+    : [updatedItem, ...stock]
+  return { resources: { ...currentResources, Estoque: nextStock }, movement }
 }
 
 export function DashboardPage() {
@@ -247,14 +324,16 @@ export function DashboardPage() {
   const [isOrderOpen, setIsOrderOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [period, setPeriod] = useState('week')
-  const [orders, setOrders] = useState(loadDemoOrders)
+  const [initialDemo] = useState(loadDashboardDemo)
+  const [orders, setOrders] = useState(initialDemo.orders)
   const [activityFeed, setActivityFeed] = useState(activities)
   const [search, setSearch] = useState('')
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [resourceDialog, setResourceDialog] = useState(null)
-  const [resources, setResources] = useState(loadDemoResources)
-  const [paymentEvents, setPaymentEvents] = useState(loadDemoPayments)
+  const [resources, setResources] = useState(initialDemo.resources)
+  const [stockMovements, setStockMovements] = useState(() => hydrateStockMovements(initialDemo.stockMovements, initialDemo.resources))
+  const [paymentEvents, setPaymentEvents] = useState(initialDemo.payments)
   const [orderClient, setOrderClient] = useState('')
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [apiStatus, setApiStatus] = useState('checking')
@@ -285,13 +364,7 @@ export function DashboardPage() {
       // vendas feitas nesta sessão, assim como os produtos de exemplo.
       stock: Math.max(0, (Number(item.stock) || 0) - orders.filter((order) => consumesStock(order) && order.product === item.name).reduce((total, order) => total + order.quantity, 0)),
     }))
-    const defaults = moduleRecords.Produtos.map(([name, category, price, stock]) => ({
-      name,
-      category,
-      price: parseCurrency(price),
-      stock: Math.max(0, Number(stock.replace(/\D/g, '')) - orders.filter((order) => consumesStock(order) && order.product === name).reduce((total, order) => total + order.quantity, 0)),
-    }))
-    return [...created, ...defaults]
+    return created
   }, [orders, resources.Produtos])
   const allOrders = useMemo(() => {
     const byId = new Map()
@@ -409,24 +482,28 @@ export function DashboardPage() {
 
   const searchResults = useMemo(() => {
     const items = [
-      ...[...resources.Clientes.map((item) => item.name), ...moduleRecords.Clientes.map((item) => item[0])].map((label) => ({ label, type: 'Cliente' })),
+      ...resources.Clientes.map((item) => item.name).map((label) => ({ label, type: 'Cliente' })),
       ...productCatalog.map((item) => ({ label: item.name, type: 'Produto' })),
-      ...[...resources.Estoque.map((item) => item.name), ...moduleRecords.Estoque.map((item) => item[0])].map((label) => ({ label, type: 'Estoque' })),
+      ...resources.Estoque.map((item) => item.name).map((label) => ({ label, type: 'Estoque' })),
       ...allOrders.map((item) => ({ label: `Pedido ${item.id}`, type: 'Pedido' })),
     ]
     return items.filter((item) => item.label.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 5)
   }, [allOrders, productCatalog, resources, search])
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders))
+    saveDashboardDemo('orders', orders)
   }, [orders])
 
   useEffect(() => {
-    window.localStorage.setItem(RESOURCE_STORAGE_KEY, JSON.stringify(resources))
+    saveDashboardDemo('resources', resources)
   }, [resources])
 
   useEffect(() => {
-    window.localStorage.setItem(PAYMENT_STORAGE_KEY, JSON.stringify(paymentEvents))
+    saveDashboardDemo('stockMovements', stockMovements)
+  }, [stockMovements])
+
+  useEffect(() => {
+    saveDashboardDemo('payments', paymentEvents)
   }, [paymentEvents])
 
   // Fecha sobreposições pelo teclado. O menu devolve o foco ao botão que o abriu.
@@ -625,17 +702,75 @@ function markFinancialEntryPaid(entryId) {
     setNotice(`${order.id} criado para ${client}. Os dados ficam salvos neste navegador até a API entrar.`)
   }
 
+  function adjustProductStock(product, operation, value) {
+    const amount = Number(value)
+    if (!Number.isFinite(amount) || (operation !== 'Ajustar' && amount <= 0) || (operation === 'Ajustar' && amount < 0)) {
+      return 'Informe uma quantidade válida.'
+    }
+    const currentAvailable = Number(product.stock) || 0
+    const nextAvailable = operation === 'Adicionar' ? currentAvailable + amount
+      : operation === 'Retirar' ? currentAvailable - amount
+        : amount
+    if (nextAvailable < 0) return `Saldo insuficiente. Disponível: ${currentAvailable} unidade(s).`
+    const consumed = allOrders.filter((order) => consumesStock(order) && order.product === product.name).reduce((total, order) => total + order.quantity, 0)
+    setResources((current) => {
+      const existing = current.Produtos.find((item) => String(item.name).trim().toLowerCase() === String(product.name).trim().toLowerCase())
+      const updated = { ...(existing || {}), id: existing?.id || `Produtos-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: product.name, category: product.category, price: existing?.price || String(product.price), stock: nextAvailable + consumed, updatedAt: new Date().toISOString() }
+      return { ...current, Produtos: existing ? current.Produtos.map((item) => item.id === existing.id ? updated : item) : [updated, ...current.Produtos] }
+    })
+    setNotice(`Saldo de ${product.name} atualizado para ${nextAvailable} unidade(s).`)
+    return ''
+  }
+
   function submitResource(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const type = resourceDialog
     const entry = Object.fromEntries(form.entries())
     const entryId = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    setResources((current) => {
-      const next = { ...current, [type]: [{ ...entry, id: entryId }, ...current[type]] }
-      if (type === 'Produtos') {
-        next.Estoque = [{ id: `estoque-${Date.now()}`, name: entry.name, category: 'Produtos acabados', amount: `${entry.stock} un.`, minimum: '0 un.' }, ...current.Estoque]
+
+    if (['Estoque', 'EstoqueSaida', 'EstoqueAjuste'].includes(type)) {
+      const mode = type === 'EstoqueSaida' ? 'Saída' : type === 'EstoqueAjuste' ? 'Ajuste' : 'Entrada'
+      const result = applyStockMovement(resources, {
+        mode,
+        itemId: entry.stockItemId === 'novo' ? '' : entry.stockItemId,
+        name: entry.name,
+        category: entry.category,
+        unit: entry.unit,
+        quantity: entry.amount,
+        correctBalance: entry.correctBalance,
+        minimum: entry.minimum,
+        note: entry.note,
+        responsible: displayName,
+      })
+      if (result.error) {
+        setNotice(result.error)
+        return
       }
+      setResources(result.resources)
+      setStockMovements((current) => [result.movement, ...current])
+      setResourceDialog(null)
+      setNotice('Movimentação registrada e saldo do estoque atualizado.')
+      return
+    }
+
+    setResources((current) => {
+      const next = { ...current }
+
+      if (type === 'Produtos') {
+        const productName = String(entry.name || '').trim()
+        const existingProduct = current.Produtos.find((item) => String(item.name).trim().toLowerCase() === productName.toLowerCase())
+        if (existingProduct) {
+          next.Produtos = current.Produtos.map((item) => item.id === existingProduct.id
+            ? { ...item, ...entry, id: item.id, stock: (Number(item.stock) || 0) + (Number(entry.stock) || 0) }
+            : item)
+        } else {
+          next.Produtos = [{ ...entry, id: entryId, stock: Number(entry.stock) || 0 }, ...current.Produtos]
+        }
+        return next
+      }
+
+      next[type] = [{ ...entry, id: entryId }, ...current[type]]
       if (type === 'Financeiro') {
         next.Financeiro = [
           { ...entry, amount: String(parseCurrency(String(entry.amount))), status: entry.type === 'Despesa' ? 'A pagar' : 'A receber', id: entryId },
@@ -644,8 +779,11 @@ function markFinancialEntryPaid(entryId) {
       }
       return next
     })
+
     setResourceDialog(null)
-    setNotice(`${type.slice(0, -1)} cadastrado(a) com sucesso. O dado está salvo neste navegador até a API entrar.`)
+    setNotice(['Estoque', 'EstoqueSaida', 'EstoqueAjuste'].includes(type)
+      ? 'Movimentação registrada e saldo do estoque atualizado.'
+      : `${type.slice(0, -1)} cadastrado(a) com sucesso. Os dados ficam salvos neste navegador até a integração com a API.`)
   }
 
   return (
@@ -809,12 +947,12 @@ function markFinancialEntryPaid(entryId) {
             <article className="dashboard-card activity-card"><div className="card-heading"><div><p>EM TEMPO REAL</p><h2>Atividade recente</h2></div><ClipboardList size={19} /></div><div className="activity-list">{activityFeed.slice(0, 4).map(([text, time, type], index) => <div key={`${text}-${time}-${index}`}><span className={`activity-icon activity-icon--${type}`}>✦</span><p>{text}<small>{time}</small></p></div>)}</div></article>
             <article className="dashboard-card calendar-card"><div><p>ORGANIZAÇÃO</p><h2>Seu dia em ordem.</h2><span>Você tem <b>4 tarefas</b> e <b>2 entregas</b> para acompanhar hoje.</span><button type="button" onClick={() => setNotice('Agenda demonstrativa. Ela será conectada ao módulo de pedidos e produção.')}>Abrir agenda <CalendarDays size={16} /></button></div><div className="calendar-art"><i /><i /><i /><i /><i /><i /><i /></div></article>
           </section>
-          </> : <ModuleWorkspace module={activeItem} orders={allOrders} resources={resources} financialEntries={financialEntries} cashHistory={cashHistory} productCatalog={productCatalog} onNewOrder={openOrder} onUpdateOrderStatus={updateOrderStatus} onUpdatePaymentDate={updatePaymentDate} onMarkFinancialEntryPaid={markFinancialEntryPaid} onOpenResource={setResourceDialog} />}
+          </> : <ModuleWorkspace module={activeItem} orders={allOrders} resources={resources} stockMovements={stockMovements} financialEntries={financialEntries} cashHistory={cashHistory} productCatalog={productCatalog} onNewOrder={openOrder} onUpdateOrderStatus={updateOrderStatus} onUpdatePaymentDate={updatePaymentDate} onMarkFinancialEntryPaid={markFinancialEntryPaid} onAdjustProductStock={adjustProductStock} onOpenResource={setResourceDialog} />}
         </div>
       </section>
 
-      {isOrderOpen && <OrderDialog onClose={() => { setIsOrderOpen(false); setOrderClient('') }} onSubmit={submitOrder} defaultClient={orderClient} clients={[...resources.Clientes.map((item) => item.name), ...moduleRecords.Clientes.map((item) => item[0])]} products={productCatalog} />}
-      {resourceDialog && <ResourceDialog type={resourceDialog} onClose={() => setResourceDialog(null)} onSubmit={submitResource} />}
+      {isOrderOpen && <OrderDialog onClose={() => { setIsOrderOpen(false); setOrderClient('') }} onSubmit={submitOrder} defaultClient={orderClient} clients={resources.Clientes.map((item) => item.name)} products={productCatalog} />}
+      {resourceDialog && <ResourceDialog type={resourceDialog} resources={resources} onClose={() => setResourceDialog(null)} onSubmit={submitResource} />}
       {isMobileSearchOpen && <MobileSearchDialog query={search} results={searchResults} onClose={() => setIsMobileSearchOpen(false)} onQueryChange={setSearch} onSelect={selectSearchItem} />}
     </main>
   )
@@ -849,27 +987,6 @@ function MobileSearchDialog({ query, results, onClose, onQueryChange, onSelect }
   </section>
 }
 
-const moduleRecords = {
-  Clientes: [
-    ['Loja Mimo', 'Recife, PE', '12 pedidos', 'R$ 18.420'],
-    ['Boutique Solar', 'Caruaru, PE', '8 pedidos', 'R$ 12.850'],
-    ['Moda Viva', 'Olinda, PE', '6 pedidos', 'R$ 9.240'],
-    ['Ateliê Nuvem', 'Recife, PE', '4 pedidos', 'R$ 6.780'],
-  ],
-  Produtos: [
-    ['Vestido Aurora', 'Vestidos', 'R$ 289,00', '32 un.'],
-    ['Conjunto Lume', 'Conjuntos', 'R$ 239,00', '20 un.'],
-    ['Blusa Íris', 'Blusas', 'R$ 119,00', '48 un.'],
-    ['Saia Brisa', 'Saias', 'R$ 159,00', '14 un.'],
-  ],
-  Estoque: [
-    ['Tecido Linho Natural', 'Tecidos', '18 kg', 'Mínimo: 30 kg', 'Baixo'],
-    ['Zíper invisível preto', 'Aviamentos', '86 un.', 'Mínimo: 120 un.', 'Baixo'],
-    ['Tag Fio coleção verão', 'Embalagens', '480 un.', 'Mínimo: 1.000 un.', 'Baixo'],
-    ['Botão madrepérola', 'Aviamentos', '640 un.', 'Mínimo: 400 un.', 'Em dia'],
-  ],
-}
-
 const productionColumns = [
   ['A enviar', ['Lote #0254', 'Saia Brisa · 24 peças']],
   ['Enviado', ['Lote #0256', 'Vestido Nara · 16 peças']],
@@ -879,14 +996,22 @@ const productionColumns = [
   ['Concluído'],
 ]
 
-function ModuleWorkspace({ module, orders, resources, financialEntries, cashHistory, productCatalog, onNewOrder, onUpdateOrderStatus, onUpdatePaymentDate, onMarkFinancialEntryPaid, onOpenResource }) {
+function ModuleWorkspace({ module, orders, resources, stockMovements, financialEntries, cashHistory, productCatalog, onNewOrder, onUpdateOrderStatus, onUpdatePaymentDate, onMarkFinancialEntryPaid, onAdjustProductStock, onOpenResource }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('Todos')
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [selectedLot, setSelectedLot] = useState(null)
+  const [selectedProduct, setSelectedProduct] = useState(null)
   const [cashMonth, setCashMonth] = useState(localDateISO().slice(0, 7))
   const [editingCashId, setEditingCashId] = useState(null)
   const [cashDateDraft, setCashDateDraft] = useState('')
+  const [stockView, setStockView] = useState('overview')
+  const [movementQuery, setMovementQuery] = useState('')
+  const [movementType, setMovementType] = useState('Todos')
+  const [movementCategory, setMovementCategory] = useState('Todas')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [selectedMovement, setSelectedMovement] = useState(null)
   const normalizedQuery = query.trim().toLowerCase()
   const filterRows = (rows) => rows.filter((row) => row.join(' ').toLowerCase().includes(normalizedQuery))
 
@@ -930,20 +1055,29 @@ function ModuleWorkspace({ module, orders, resources, financialEntries, cashHist
         return [item.name, item.city, `${clientOrders.length} pedido${clientOrders.length === 1 ? '' : 's'}`, formatCurrency(clientOrders.reduce((total, order) => total + order.value, 0))]
       })
       : productCatalog.map((item) => [item.name, item.category, formatCurrency(item.price), `${item.stock} un.`])
-    const rows = filterRows(module === 'Clientes' ? [...newRows, ...moduleRecords.Clientes] : newRows)
+    const rows = filterRows(newRows)
     const labels = module === 'Clientes' ? ['Cliente', 'Localização', 'Histórico', 'Total comprado', 'Ação'] : ['Produto', 'Categoria', 'Preço', 'Disponível']
     return <ModuleShell eyebrow={module === 'Clientes' ? 'RELACIONAMENTO' : 'CATÁLOGO'} title={module} description={module === 'Clientes' ? 'Tenha a história de compra de cada cliente à mão.' : 'Organize o catálogo e acompanhe o saldo dos seus produtos.'} action={module === 'Clientes' ? 'Novo cliente' : 'Novo produto'} onAction={() => onOpenResource(module)}>
       <ModuleControls query={query} setQuery={setQuery} />
-      <article className={`module-card ${module === 'Clientes' ? 'module-card--clients' : 'module-card--four'}`}><div className="module-table"><div className="module-row module-row--head">{labels.map((label) => <span key={label}>{label}</span>)}</div>{rows.length ? rows.map((row, rowIndex) => <div className="module-row" key={`${row.join('-')}-${rowIndex}`}><b>{row[0]}</b>{row.slice(1).map((cell, cellIndex) => <span key={`${cell}-${cellIndex}`}>{cell}</span>)}{module === 'Clientes' && <button className="client-order-button" type="button" onClick={() => onNewOrder(row[0])}>Criar pedido</button>}</div>) : <EmptyState text={`Nenhum ${module.toLowerCase().slice(0, -1)} encontrado.`} />}</div></article>
+      <article className={`module-card ${module === 'Clientes' ? 'module-card--clients' : 'module-card--four'}`}><div className="module-table"><div className="module-row module-row--head">{labels.map((label) => <span key={label}>{label}</span>)}</div>{rows.length ? rows.map((row, rowIndex) => module === 'Produtos' ? <button className="module-row product-row" type="button" key={`${row.join('-')}-${rowIndex}`} onClick={() => setSelectedProduct(productCatalog.find((product) => product.name === row[0]))} aria-label={`Gerenciar produto ${row[0]}`}><b>{row[0]}</b>{row.slice(1).map((cell, cellIndex) => <span key={`${cell}-${cellIndex}`}>{cell}</span>)}</button> : <div className="module-row" key={`${row.join('-')}-${rowIndex}`}><b>{row[0]}</b>{row.slice(1).map((cell, cellIndex) => <span key={`${cell}-${cellIndex}`}>{cell}</span>)}<button className="client-order-button" type="button" onClick={() => onNewOrder(row[0])}>Criar pedido</button></div>) : <EmptyState text={`Nenhum ${module.toLowerCase().slice(0, -1)} encontrado.`} />}</div></article>
+      {selectedProduct && <ProductDetailsDialog product={selectedProduct} onClose={() => setSelectedProduct(null)} onAdjust={onAdjustProductStock} />}
     </ModuleShell>
   }
 
   if (module === 'Estoque') {
     const newRows = resources.Estoque.map((item) => [item.name, item.category, item.amount, `Mínimo: ${item.minimum}`, parseQuantity(item.amount) < parseQuantity(item.minimum) ? 'Baixo' : 'Em dia'])
-    const rows = filterRows([...newRows, ...moduleRecords.Estoque])
-    return <ModuleShell eyebrow="SUPRIMENTOS" title="Estoque" description="Veja o que precisa ser reposto antes de parar a produção." action="Entrada de estoque" onAction={() => onOpenResource('Estoque')}>
-      <ModuleControls query={query} setQuery={setQuery} status={status} setStatus={setStatus} options={['Todos', 'Baixo', 'Em dia']} />
-      <article className="module-card"><div className="module-table"><div className="module-row module-row--head"><span>Item</span><span>Grupo</span><span>Saldo atual</span><span>Ponto de reposição</span><span>Situação</span></div>{rows.filter((row) => status === 'Todos' || row[4] === status).map((row, rowIndex) => <div className="module-row" key={`${row.join('-')}-${rowIndex}`}><b>{row[0]}</b>{row.slice(1, 4).map((cell, cellIndex) => <span key={`${cell}-${cellIndex}`}>{cell}</span>)}<em className={`module-status module-status--${row[4].toLowerCase().replaceAll(' ', '-')}`}>{row[4]}</em></div>)}</div></article>
+    const rows = filterRows(newRows)
+    const categories = [...new Set(stockMovements.map((item) => item.category).filter(Boolean))]
+    const visibleMovements = stockMovements.filter((item) => item.itemName.toLowerCase().includes(movementQuery.trim().toLowerCase()))
+      .filter((item) => movementType === 'Todos' || item.type === movementType)
+      .filter((item) => movementCategory === 'Todas' || item.category === movementCategory)
+      .filter((item) => !startDate || item.date >= startDate)
+      .filter((item) => !endDate || item.date <= endDate)
+    const clearMovementFilters = () => { setMovementQuery(''); setMovementType('Todos'); setMovementCategory('Todas'); setStartDate(''); setEndDate('') }
+    return <ModuleShell eyebrow="SUPRIMENTOS" title="Estoque" description="Controle saldos, entradas, saídas e ajustes sem perder o histórico." action="Registrar entrada" onAction={() => onOpenResource('Estoque')}>
+      <div className="stock-actions"><button type="button" className="client-order-button" onClick={() => onOpenResource('EstoqueSaida')}>Registrar saída</button><button type="button" className="client-order-button" onClick={() => onOpenResource('EstoqueAjuste')}>Ajustar saldo</button></div>
+      <div className="stock-tabs" role="tablist" aria-label="Visualização do estoque"><button type="button" role="tab" aria-selected={stockView === 'overview'} className={stockView === 'overview' ? 'is-active' : ''} onClick={() => setStockView('overview')}>Visão geral</button><button type="button" role="tab" aria-selected={stockView === 'history'} className={stockView === 'history' ? 'is-active' : ''} onClick={() => setStockView('history')}>Histórico <span>{stockMovements.length}</span></button></div>
+      {stockView === 'overview' ? <><ModuleControls query={query} setQuery={setQuery} status={status} setStatus={setStatus} options={['Todos', 'Baixo', 'Em dia']} /><article className="module-card"><div className="module-table"><div className="module-row module-row--head"><span>Item</span><span>Grupo</span><span>Saldo atual</span><span>Ponto de reposição</span><span>Situação</span></div>{rows.filter((row) => status === 'Todos' || row[4] === status).map((row, rowIndex) => <div className="module-row" key={`${row.join('-')}-${rowIndex}`}><b>{row[0]}</b>{row.slice(1, 4).map((cell, cellIndex) => <span key={`${cell}-${cellIndex}`}>{cell}</span>)}<em className={`module-status module-status--${row[4].toLowerCase().replaceAll(' ', '-')}`}>{row[4]}</em></div>)}</div></article></> : <><div className="stock-history-filters"><label><Search size={16} /><input value={movementQuery} onChange={(event) => setMovementQuery(event.target.value)} placeholder="Buscar item" /></label><select value={movementType} onChange={(event) => setMovementType(event.target.value)}><option>Todos</option><option>Entrada</option><option>Saída</option><option>Ajuste positivo</option><option>Ajuste negativo</option></select><select value={movementCategory} onChange={(event) => setMovementCategory(event.target.value)}><option>Todas</option>{categories.map((category) => <option key={category}>{category}</option>)}</select><label>De<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label><label>Até<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label><button type="button" className="client-order-button" onClick={clearMovementFilters}>Limpar filtros</button></div><article className="module-card"><div className="module-table stock-history-table"><div className="module-row module-row--head"><span>Data e hora</span><span>Item</span><span>Tipo</span><span>Quantidade</span><span>Saldo anterior</span><span>Saldo posterior</span><span>Observação</span></div>{visibleMovements.length ? visibleMovements.map((movement) => <button type="button" className="module-row stock-history-row" key={movement.id} onClick={() => setSelectedMovement(movement)}><span>{formatOrderDate(movement.date)}<small>{movement.time}</small></span><b>{movement.itemName}</b><em className={`stock-movement-type stock-movement-type--${movement.type.toLowerCase().replaceAll(' ', '-')}`}>{movement.type}</em><strong>{movement.quantity} {movement.unit}</strong><span>{movement.previousBalance} {movement.unit}</span><span>{movement.nextBalance} {movement.unit}</span><span>{movement.note || 'Sem observação'}</span></button>) : <EmptyState text="Nenhuma movimentação encontrada com estes filtros." />}</div></article>{selectedMovement && <StockMovementDetailsDialog movement={selectedMovement} onClose={() => setSelectedMovement(null)} />}</>}
     </ModuleShell>
   }
 
@@ -1032,20 +1166,138 @@ function EmptyState({ text }) {
   return <div className="module-empty">{text}</div>
 }
 
-function ResourceDialog({ type, onClose, onSubmit }) {
+function StockMovementDetailsDialog({ movement, onClose }) {
+  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog order-details-dialog" role="dialog" aria-modal="true" aria-labelledby="stock-movement-details-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar detalhes"><X size={19} /></button><p>DETALHES DA MOVIMENTAÇÃO</p><h2 id="stock-movement-details-title">{movement.id}</h2><span>O histórico é somente leitura. Para corrigir um saldo, registre um novo ajuste.</span><dl className="order-details-list"><div><dt>Item</dt><dd>{movement.itemName}</dd></div><div><dt>Categoria</dt><dd>{movement.category}</dd></div><div><dt>Data e horário</dt><dd>{formatOrderDate(movement.date)} às {movement.time}</dd></div><div><dt>Tipo</dt><dd>{movement.type}</dd></div><div><dt>Quantidade</dt><dd>{movement.quantity} {movement.unit}</dd></div><div><dt>Saldo anterior</dt><dd>{movement.previousBalance} {movement.unit}</dd></div><div><dt>Saldo posterior</dt><dd>{movement.nextBalance} {movement.unit}</dd></div><div><dt>Responsável</dt><dd>{movement.responsible || 'Não informado'}</dd></div><div><dt>Observação</dt><dd>{movement.note || 'Sem observação'}</dd></div></dl><button className="new-order-button" type="button" onClick={onClose}>Fechar</button></section></div>
+}
+
+function ProductDetailsDialog({ product, onClose, onAdjust }) {
+  const [operation, setOperation] = useState('Adicionar')
+  const [quantity, setQuantity] = useState('')
+  const [error, setError] = useState('')
+  const submit = (event) => {
+    event.preventDefault()
+    const result = onAdjust(product, operation, quantity)
+    if (result) { setError(result); return }
+    onClose()
+  }
+  const label = operation === 'Adicionar' ? 'Quantidade a adicionar' : operation === 'Retirar' ? 'Quantidade a retirar' : 'Novo saldo disponível'
+  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog order-details-dialog" role="dialog" aria-modal="true" aria-labelledby="product-details-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar detalhes"><X size={19} /></button><p>PRODUTO ACABADO</p><h2 id="product-details-title">{product.name}</h2><span>Altere o saldo disponível sem alterar os pedidos já registrados.</span><dl className="order-details-list"><div><dt>Categoria</dt><dd>{product.category || 'Sem categoria'}</dd></div><div><dt>Preço de venda</dt><dd>{formatCurrency(product.price || 0)}</dd></div><div><dt>Disponível agora</dt><dd>{product.stock || 0} unidade(s)</dd></div></dl><form onSubmit={submit}><label>Operação<select value={operation} onChange={(event) => { setOperation(event.target.value); setError('') }}><option>Adicionar</option><option>Retirar</option><option>Ajustar</option></select></label><label className="product-quantity-control"><span>{label}</span><input aria-label={label} type="number" min="0" step="1" value={quantity} onChange={(event) => { setQuantity(event.target.value); setError('') }} placeholder="Ex.: 10" required /></label>{error && <p className="product-adjustment-error" role="alert">{error}</p>}<button className="new-order-button" type="submit">Confirmar alteração <ArrowRight size={17} /></button></form></section></div>
+}
+
+function StockMovementDialog({ type, resources, onClose, onSubmit }) {
+  const mode = type === 'EstoqueSaida' ? 'Saída' : type === 'EstoqueAjuste' ? 'Ajuste' : 'Entrada'
+  const [selectedStockItem, setSelectedStockItem] = useState(mode === 'Entrada' ? 'novo' : resources.Estoque[0]?.id || '')
+  const selectedItem = resources.Estoque.find((item) => String(item.id) === String(selectedStockItem))
+  const isNewItem = mode === 'Entrada' && selectedStockItem === 'novo'
+  const title = mode === 'Entrada' ? 'Registrar entrada' : mode === 'Saída' ? 'Registrar saída' : 'Ajustar saldo'
+  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog" role="dialog" aria-modal="true" aria-labelledby="resource-dialog-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar"><X size={19} /></button><p>ESTOQUE</p><h2 id="resource-dialog-title">{title}</h2><span>{mode === 'Entrada' ? 'Selecione um item existente para somar a quantidade recebida ou cadastre um novo material.' : mode === 'Saída' ? 'Informe a retirada. O sistema bloqueia saídas acima do saldo disponível.' : 'Informe o saldo correto. A diferença será registrada como um ajuste.'}</span><form onSubmit={onSubmit}><label>Item existente<select name="stockItemId" value={selectedStockItem} onChange={(event) => setSelectedStockItem(event.target.value)} required>{mode === 'Entrada' && <option value="novo">Cadastrar novo item</option>}{resources.Estoque.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.amount}</option>)}</select></label>{selectedItem && <small className="stock-available">Saldo disponível: <b>{selectedItem.amount}</b></small>}{isNewItem && <><DialogField name="name" label="Nome do novo item" placeholder="Ex.: Tecido Chileno" /><DialogField name="category" label="Grupo" placeholder="Ex.: Tecidos" /></>} {mode === 'Entrada' && <label>Unidade<select name="unit" defaultValue={selectedItem?.unit || 'metros'}><option value="metros">Metros</option><option value="unidades">Unidades</option><option value="kg">Quilogramas (kg)</option><option value="rolos">Rolos</option><option value="caixas">Caixas</option></select></label>}{mode === 'Ajuste' ? <DialogField name="correctBalance" label="Saldo correto" type="number" min="0" step="any" placeholder="Ex.: 100" /> : <DialogField name="amount" label={mode === 'Entrada' ? 'Quantidade recebida' : 'Quantidade retirada'} type="number" min="0.001" step="any" placeholder="Ex.: 50" />}{mode === 'Entrada' && <DialogField name="minimum" label="Estoque mínimo (opcional)" type="number" min="0" step="any" placeholder="Ex.: 30" required={false} />}<DialogField name="note" label="Observação (opcional)" placeholder={mode === 'Ajuste' ? 'Ex.: Divergência no inventário' : 'Ex.: Compra do fornecedor'} required={false} /><button className="new-order-button" type="submit" disabled={!isNewItem && !selectedItem}>{title} <ArrowRight size={17} /></button></form></section></div>
+}
+
+function ResourceDialog({ type, resources, onClose, onSubmit }) {
+  if (['Estoque', 'EstoqueSaida', 'EstoqueAjuste'].includes(type)) return <StockMovementDialog type={type} resources={resources} onClose={onClose} onSubmit={onSubmit} />
+  const [selectedStockItem, setSelectedStockItem] = useState('novo')
+  if (type === '__EstoqueLegado') {
+    return (
+      <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}>
+        <section className="dashboard-dialog" role="dialog" aria-modal="true" aria-labelledby="resource-dialog-title" onMouseDown={(event) => event.stopPropagation()}>
+          <button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar"><X size={19} /></button>
+          <p>ESTOQUE</p>
+          <h2 id="resource-dialog-title">Registrar entrada</h2>
+          <span>Selecione um item existente para somar a quantidade recebida ou cadastre um novo material.</span>
+          <form onSubmit={onSubmit}>
+            <label>
+              Item existente
+
+              <select
+                name="stockItemId"
+                value={selectedStockItem}
+                onChange={(event) => setSelectedStockItem(event.target.value)}
+              >
+                <option value="novo">+ Cadastrar novo item</option>
+
+                {resources.Estoque.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} — {item.amount}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {selectedStockItem === 'novo' && (
+              <>
+                <DialogField
+                  name="name"
+                  label="Nome do novo item"
+                  placeholder="Ex.: Tecido Chileno"
+                  required
+                />
+
+                <DialogField
+                  name="category"
+                  label="Grupo"
+                  placeholder="Ex.: Tecidos"
+                  required
+                />
+              </>
+            )}
+
+            <DialogField
+              name="amount"
+              label="Quantidade recebida"
+              type="number"
+              placeholder="Ex.: 50"
+            />
+
+            <label>
+              Unidade
+
+              <select name="unit" defaultValue="metros">
+                <option value="metros">Metros</option>
+                <option value="unidades">Unidades</option>
+                <option value="kg">Quilogramas (kg)</option>
+                <option value="rolos">Rolos</option>
+                <option value="caixas">Caixas</option>
+              </select>
+            </label>
+
+            <DialogField
+              name="minimum"
+              label="Estoque mínimo (opcional)"
+              type="number"
+              placeholder="Ex.: 30"
+              required={false}
+            />
+            <DialogField name="note" label="Observação (opcional)" placeholder="Ex.: Compra do fornecedor" required={false} />
+            <button className="new-order-button" type="submit">Registrar entrada <ArrowRight size={17} /></button>
+          </form>
+        </section>
+      </div>
+    )
+  }
+
   const content = {
     Clientes: { title: 'Novo cliente', text: 'Cadastre quem compra de você para usar nos pedidos.', fields: <><DialogField name="name" label="Nome ou empresa" placeholder="Ex.: Loja Mimo" /><DialogField name="city" label="Cidade" placeholder="Ex.: Recife, PE" /><DialogField name="phone" label="WhatsApp" placeholder="(81) 99999-9999" /></> },
     Produtos: { title: 'Novo produto', text: 'Inclua um produto no catálogo da sua operação.', fields: <><DialogField name="name" label="Nome do produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="category" label="Categoria" placeholder="Ex.: Vestidos" /><DialogField name="price" label="Preço de venda" placeholder="Ex.: 289,00" /><DialogField name="stock" label="Quantidade inicial" type="number" placeholder="0" /></> },
-    Estoque: { title: 'Entrada de estoque', text: 'Registre uma nova matéria-prima ou insumo.', fields: <><DialogField name="name" label="Item" placeholder="Ex.: Tecido Linho Natural" /><DialogField name="category" label="Grupo" placeholder="Ex.: Tecidos" /><DialogField name="amount" label="Quantidade recebida" placeholder="Ex.: 50 kg" /><DialogField name="minimum" label="Estoque mínimo" placeholder="Ex.: 30 kg" /></> },
-    Produção: { title: 'Novo lote', text: 'Crie um lote para acompanhar o fluxo de produção.', fields: <><DialogField name="lot" label="Código do lote" placeholder="Ex.: Lote #0257" /><DialogField name="product" label="Produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="quantity" label="Quantidade de peças" type="number" placeholder="0" /><label>Etapa inicial<select name="stage" defaultValue="A enviar"><option>A enviar</option><option>Enviado</option><option>Em costura</option><option>Pronto para coleta</option><option>Conferência</option><option>Concluído</option></select></label></> },
+    'Produção': { title: 'Novo lote', text: 'Crie um lote para acompanhar o fluxo de produção.', fields: <><DialogField name="lot" label="Código do lote" placeholder="Ex.: Lote #0257" /><DialogField name="product" label="Produto" placeholder="Ex.: Vestido Aurora" /><DialogField name="quantity" label="Quantidade de peças" type="number" placeholder="0" /><label>Etapa inicial<select name="stage" defaultValue="A enviar"><option>A enviar</option><option>Enviado</option><option>Em costura</option><option>Pronto para coleta</option><option>Conferência</option><option>Concluído</option></select></label></> },
     Financeiro: { title: 'Novo lançamento', text: 'Registre um recebimento ou despesa para o seu controle.', fields: <><DialogField name="description" label="Descrição" placeholder="Ex.: Pedido Loja Mimo" /><DialogField name="dueDate" label="Vencimento" type="date" /><DialogField name="amount" label="Valor" placeholder="Ex.: 1.850,00" /><label>Tipo<select name="type" defaultValue="Recebimento"><option>Recebimento</option><option>Despesa</option></select></label></> },
   }[type]
 
-  return <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}><section className="dashboard-dialog" role="dialog" aria-modal="true" aria-labelledby="resource-dialog-title" onMouseDown={(event) => event.stopPropagation()}><button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar"><X size={19} /></button><p>CADASTRO</p><h2 id="resource-dialog-title">{content.title}</h2><span>{content.text} Os dados ficam salvos neste navegador até a API entrar.</span><form onSubmit={onSubmit}>{content.fields}<button className="new-order-button" type="submit">Salvar <ArrowRight size={17} /></button></form></section></div>
+  if (!content) return null
+
+  return (
+    <div className="dashboard-dialog-backdrop" role="presentation" onMouseDown={onClose}>
+      <section className="dashboard-dialog" role="dialog" aria-modal="true" aria-labelledby="resource-dialog-title" onMouseDown={(event) => event.stopPropagation()}>
+        <button className="dialog-close" type="button" onClick={onClose} aria-label="Fechar"><X size={19} /></button>
+        <p>CADASTRO</p><h2 id="resource-dialog-title">{content.title}</h2>
+        <span>{content.text} Os dados ficam salvos neste navegador até a API entrar.</span>
+        <form onSubmit={onSubmit}>{content.fields}<button className="new-order-button" type="submit">Salvar <ArrowRight size={17} /></button></form>
+      </section>
+    </div>
+  )
 }
 
-function DialogField({ name, label, type = 'text', placeholder }) {
-  return <label>{label}<input name={name} type={type} placeholder={placeholder} required /></label>
+function DialogField({ name, label, type = 'text', placeholder, required = true, min, step }) {
+  return <label>{label}<input name={name} type={type} placeholder={placeholder} required={required} min={min} step={step} /></label>
 }
 
 function OrderDialog({ onClose, onSubmit, defaultClient, clients, products }) {

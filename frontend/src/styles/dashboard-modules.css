@@ -538,3 +538,32 @@
 .cash-history-row {
   grid-template-columns: .75fr 1.5fr .9fr .9fr .8fr 120px;
 }
+
+/* Movimentações de estoque */
+.stock-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: -10px; }
+.stock-tabs { border-bottom: 1px solid #dde5e1; display: flex; gap: 18px; }
+.stock-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: #64716e; cursor: pointer; font: 700 13px var(--font); padding: 10px 2px; }
+.stock-tabs button.is-active { border-bottom-color: #e97845; color: #173b37; }
+.stock-tabs span { background: #edf4f0; border-radius: 999px; font-size: 10px; margin-left: 4px; padding: 2px 6px; }
+.stock-history-filters { align-items: end; display: grid; gap: 10px; grid-template-columns: minmax(160px, 1.4fr) repeat(4, minmax(115px, 1fr)) auto; }
+.stock-history-filters label { color: #64716e; display: grid; font-size: 11px; font-weight: 700; gap: 5px; }
+.stock-history-filters label:first-child { align-items: center; background: #fff; border: 1px solid #dde5e1; border-radius: 10px; color: #76908b; display: flex; gap: 8px; padding: 0 10px; }
+.stock-history-filters input, .stock-history-filters select { background: #fff; border: 1px solid #dde5e1; border-radius: 8px; color: #365a54; font: inherit; min-height: 39px; padding: 8px; }
+.stock-history-filters label:first-child input { border: 0; min-width: 0; outline: 0; padding: 0; width: 100%; }
+.stock-history-table { min-width: 1120px; }
+.stock-history-row { background: #fff; border-right: 0; border-bottom: 0; border-left: 0; cursor: pointer; grid-template-columns: .95fr 1.3fr .95fr .8fr .85fr .85fr 1.3fr; text-align: left; width: 100%; }
+.stock-history-row:hover { background: #f6faf7; }
+.stock-history-row small { color: #64716e; display: block; font-size: 11px; margin-top: 3px; }
+.stock-movement-type { border-radius: 999px; font-size: 11px; font-style: normal; font-weight: 700; justify-self: start; padding: 6px 9px; white-space: nowrap; }
+.stock-movement-type--entrada, .stock-movement-type--ajuste-positivo { background: #e3f3e9; color: #287757; }
+.stock-movement-type--saída, .stock-movement-type--ajuste-negativo { background: #fff0e7; color: #b75632; }
+.stock-history-row:focus-visible { outline: 3px solid var(--orange, #e97845); outline-offset: -3px; position: relative; z-index: 1; }
+.product-row { background: #fff; border-right: 0; border-bottom: 0; border-left: 0; cursor: pointer; text-align: left; width: 100%; }
+.product-row:hover { background: #f6faf7; }
+.product-row:focus-visible { outline: 3px solid var(--orange, #e97845); outline-offset: -3px; position: relative; z-index: 1; }
+.product-quantity-control { display: grid; gap: 6px; }
+.product-quantity-control span { color: #526a66; font-size: 12px; font-weight: 700; }
+.product-quantity-control input { background: #fff; border: 1px solid #dce3df; border-radius: 7px; font: inherit; padding: 11px; }
+.product-adjustment-error { color: #b75632 !important; font-size: 12px; font-weight: 700; margin: -6px 0 12px !important; }
+@media (max-width: 900px) { .stock-history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stock-history-filters .client-order-button { justify-self: start; } }
+@media (max-width: 620px) { .stock-actions { justify-content: stretch; margin-top: 0; } .stock-actions button { flex: 1; } .stock-history-filters { grid-template-columns: 1fr; } .stock-history-table { min-width: 0; } .stock-history-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .stock-history-row > b { grid-column: 1 / -1; } }
