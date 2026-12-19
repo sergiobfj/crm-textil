@@ -1,8 +1,9 @@
 from typing import Annotated
 
+from fastapi import APIRouter, Depends, Query
+
 from app.schemas.parties import Party, PartyCreate
 from app.services.parties import PartyStore, party_store
-from fastapi import APIRouter, Depends, Query
 
 router = APIRouter(
     prefix="/parties",

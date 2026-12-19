@@ -5,12 +5,13 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx
-from app.core.config import settings
-from app.core.security import security
-from app.schemas.parties import Party, PartyCreate
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
+
+from app.core.config import Settings, get_settings
+from app.core.security import security
+from app.schemas.parties import Party, PartyCreate
 
 
 def request(client: httpx.Client, method: str, path: str, **kwargs):
@@ -73,6 +74,7 @@ class PartyStore:
 
 def party_store(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ):
     headers = {
         "apikey": settings.supabase_anon_key,
