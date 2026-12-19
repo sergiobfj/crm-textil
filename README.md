@@ -1,5 +1,7 @@
 # 🧵 SECCO Têxtil API
 
+[![Backend CI](https://github.com/sergiobfj/crm-textil/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/sergiobfj/crm-textil/actions/workflows/backend-ci.yml)
+
  > Backend do **SECCO Têxtil**, um CRM para gestão de lojas e empresas do setor têxtil.
 
  Construído com **FastAPI + Supabase + PostgreSQL**, com autenticação e arquitetura **multi-tenant**, permitindo que diferentes empresas utilizem a mesma aplicação mantendo seus dados isolados.
@@ -32,6 +34,7 @@ backend/
 │   └── main.py       # Inicialização da API
 │
 ├── tests/            # Testes (pytest)
+├── pyproject.toml    # Configuração do ruff
 ├── pytest.ini
 ├── requirements.txt
 └── requirements-dev.txt
@@ -125,6 +128,21 @@ python -m pytest -q
  - Rotas e dependências recebem esses objetos por `Depends(...)`. Services recebem o cliente como parâmetro.
  - O `tests/conftest.py` troca essas dependências por versões falsas com `app.dependency_overrides`: settings fictícias e clientes `MagicMock` (fixtures `fake_supabase` e `fake_supabase_auth`).
  - Código novo deve pedir settings e clientes por `Depends` ou por parâmetro, sem importar instâncias prontas. Chamadas diretas a `get_settings()` no meio do código escapam dos overrides dos testes.
+
+---
+
+ ## 🔍 Lint
+
+ O backend usa o **ruff** (versão fixa no `requirements-dev.txt`, regras no `pyproject.toml`). Dentro de `backend/`:
+
+```
+ruff check
+ruff check --fix
+```
+
+ O segundo comando corrige sozinho o que for possível, como a ordem dos imports.
+
+ O workflow `.github/workflows/backend-ci.yml` roda `ruff check` e `pytest` a cada push e em PRs para a `main`, sem `.env`.
 
 ---
 

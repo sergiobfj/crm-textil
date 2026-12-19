@@ -14,9 +14,9 @@ def test_clients_use_the_right_key_and_are_cached(monkeypatch):
 
 
 def test_cors_origins_list_is_trimmed(monkeypatch):
-    monkeypatch.setenv("CORS_ORIGINS", " http://localhost:5173/ ,, https://app.example ")
+    monkeypatch.setenv("CORS_ORIGINS", " http://localhost:5173/ ,, https://a.example ")
 
     assert CorsSettings().cors_origins_list == [
         "http://localhost:5173",
-        "https://app.example",
+        "https://a.example",
     ]

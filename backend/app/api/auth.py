@@ -6,7 +6,6 @@ from app.schemas.auth import LoginRequest, RegisterRequest
 from app.services.auth import login_user, register_user
 from app.services.supabase import get_supabase, get_supabase_auth
 
-
 router = APIRouter()
 
 

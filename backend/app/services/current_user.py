@@ -1,6 +1,6 @@
 from fastapi import HTTPException, status
-
 from supabase import Client
+
 
 def get_user_profile(supabase: Client, user_id: str):
     response = (
