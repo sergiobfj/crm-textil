@@ -1,20 +1,15 @@
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 CONNECTED = {"status": "ok", "database": "connected"}
 DISCONNECTED = {"status": "error", "database": "disconnected"}
 
 
-@pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setenv("SUPABASE_URL", "https://database.example.invalid")
-    monkeypatch.setenv("SUPABASE_ANON_KEY", "fake-anon-key")
-    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "fake-service-role-key")
-    from app.main import app
+def test_health(client):
+    response = client.get("/health")
 
-    with TestClient(app) as test_client:
-        yield test_client
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
 def test_database_connected_without_retrieving_rows(client, monkeypatch):
