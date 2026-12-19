@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { AuthWeave } from '../components/auth/AuthWeave'
 import { useAuth } from '../auth/AuthContext'
+import { requestPasswordRecovery } from '../services/auth'
 import fioLogo from '../assets/brand/fio-logo-principal.svg'
 
 const MODE_URL = { login: '/login', recovery: '/login?modo=recuperar' }
@@ -60,14 +61,23 @@ export function LoginPage() {
     setShowNotice(false)
     setError('')
 
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email') || '').trim()
+
     if (isRecovery) {
-      // A recuperação de acesso ainda não tem endpoint no backend.
-      setShowNotice(true)
+      setIsSubmitting(true)
+      try {
+        // O backend responde igual exista ou não a conta.
+        await requestPasswordRecovery(email)
+        setShowNotice(true)
+      } catch (submitError) {
+        setError(submitError.message || 'Não foi possível solicitar a recuperação. Tente novamente.')
+      } finally {
+        setIsSubmitting(false)
+      }
       return
     }
 
-    const form = new FormData(event.currentTarget)
-    const email = String(form.get('email') || '').trim()
     const password = String(form.get('password') || '')
 
     setIsSubmitting(true)
@@ -109,7 +119,9 @@ export function LoginPage() {
             {!isRecovery && <PasswordField />}
 
             <button className="auth-submit" type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
-              {isRecovery ? 'Solicitar recuperação' : isSubmitting ? 'Entrando…' : 'Entrar'}
+              {isRecovery
+                ? isSubmitting ? 'Enviando…' : 'Solicitar recuperação'
+                : isSubmitting ? 'Entrando…' : 'Entrar'}
               <ArrowRight size={18} aria-hidden="true" />
             </button>
           </form>
@@ -121,8 +133,8 @@ export function LoginPage() {
           )}
 
           {showNotice && (
-            <p className="auth-notice auth-notice--unavailable" role="status">
-              A recuperação de acesso ainda não está disponível. Procure o administrador da sua empresa.
+            <p className="auth-notice" role="status">
+              Se o e-mail estiver cadastrado, você receberá um link para redefinir a senha. O link vale por tempo limitado e só pode ser usado uma vez.
             </p>
           )}
 

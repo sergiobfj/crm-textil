@@ -56,3 +56,20 @@ export async function login(email, password) {
 export function fetchCurrentUser(token) {
   return apiRequest('/auth/me', { token, handleUnauthorized: false })
 }
+
+export function requestPasswordRecovery(email) {
+  return apiRequest('/auth/recover', {
+    method: 'POST',
+    body: { email },
+    handleUnauthorized: false,
+  })
+}
+
+export function resetPassword(token, password) {
+  return apiRequest('/auth/reset-password', {
+    method: 'POST',
+    body: { password },
+    token,
+    handleUnauthorized: false,
+  })
+}

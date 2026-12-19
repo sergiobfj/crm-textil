@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import('./pages/DesignSystemPage'))
@@ -46,6 +47,9 @@ function AppRoutes() {
     if (status === 'authenticated') return <Redirect to={isDev ? '/dashboard' : '/'} />
     return <LoginPage />
   }
+
+  // Não depende da sessão: o link do e-mail traz o próprio token de recuperação.
+  if (path === '/redefinir-senha') return <ResetPasswordPage />
 
   return <LandingPage />
 }

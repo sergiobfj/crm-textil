@@ -76,9 +76,10 @@ SUPABASE_URL=
 SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 CORS_ORIGINS=http://127.0.0.1:5174,http://localhost:5174
+PASSWORD_RESET_REDIRECT_URL=http://127.0.0.1:5174/redefinir-senha
 ```
 
- `CORS_ORIGINS` aceita várias origens separadas por vírgula (detalhes em `docs/auth-integration/README.md`). Os testes não precisam do `.env`.
+ `CORS_ORIGINS` aceita várias origens separadas por vírgula (detalhes em `docs/auth-integration/README.md`). `PASSWORD_RESET_REDIRECT_URL` é opcional em desenvolvimento (o padrão é o valor acima) e obrigatória em homologação e produção, com a URL pública do front. Os testes não precisam do `.env`.
 
  > 🔒 **Nunca** envie a `SUPABASE_SERVICE_ROLE_KEY` para o frontend ou versionamento.
 
@@ -177,6 +178,24 @@ owner
 ```
 
  Funcionários e outros usuários serão adicionados posteriormente através de um fluxo de convite.
+
+ ### Recuperação de acesso
+
+ Fluxo:
+
+ 1. `/login?modo=recuperar` chama `POST /auth/recover`. O backend responde sempre `202` com a mesma mensagem, exista ou não a conta, e pede o e-mail ao Supabase em segundo plano, com `redirect_to` fixo vindo de `PASSWORD_RESET_REDIRECT_URL` (nunca do cliente).
+ 2. O link do e-mail abre `/redefinir-senha#access_token=...&type=recovery`. O token vem no fragmento, que não é enviado a servidores. O front lê o token, limpa a URL e o mantém só em memória.
+ 3. A tela envia a nova senha para `POST /auth/reset-password` com `Authorization: Bearer <token>`. O backend troca a senha pela API REST do Supabase Auth e encerra todas as sessões do usuário (`logout?scope=global`).
+ 4. Link expirado ou já usado volta com `error_code` (ex.: `otp_expired`). A tela mostra o aviso e oferece pedir um novo link.
+
+ Configuração no painel do Supabase (**Authentication**):
+
+ - **URL Configuration › Site URL:** URL pública do front.
+ - **URL Configuration › Redirect URLs:** incluir exatamente o valor de `PASSWORD_RESET_REDIRECT_URL` de cada ambiente (ex.: `http://127.0.0.1:5174/redefinir-senha`). URLs fora da lista são ignoradas pelo Supabase.
+ - **Providers › Email › Email OTP Expiration:** validade do link (padrão 3600 s). O link é de uso único por padrão.
+ - **Providers › Email › Secure password change:** recomendado ativar.
+ - **Rate Limits:** o SMTP padrão do Supabase envia poucos e-mails por hora e há intervalo mínimo entre pedidos para o mesmo e-mail. Em produção, configurar SMTP próprio em **Emails › SMTP Settings**. Mesmo quando o Supabase recusa por limite, a API responde a mesma mensagem.
+ - **Emails › Templates › Reset Password:** pode ser traduzido. O link deve continuar usando `{{ .ConfirmationURL }}`.
 
 ---
 

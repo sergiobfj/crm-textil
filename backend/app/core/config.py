@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_anon_key: str
     supabase_service_role_key: str
+    password_reset_redirect_url: str = "http://127.0.0.1:5174/redefinir-senha"
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
