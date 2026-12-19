@@ -1,13 +1,15 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import Client
 
-from app.services.supabase import supabase
 from app.services.current_user import get_user_profile
+from app.services.supabase import get_supabase
 
 security = HTTPBearer()
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
+    supabase: Client = Depends(get_supabase),
 ):
     token = credentials.credentials
 
@@ -25,7 +27,7 @@ def get_current_user(
             detail="Usuário não autenticado.",
         )
 
-    profile = get_user_profile(response.user.id)
+    profile = get_user_profile(supabase, response.user.id)
 
     return {
         "id": response.user.id,

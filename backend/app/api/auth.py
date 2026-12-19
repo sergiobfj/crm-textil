@@ -1,17 +1,24 @@
 from fastapi import APIRouter, Depends, HTTPException
+from supabase import Client
 
 from app.core.security import get_current_user
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.services.auth import login_user, register_user
-
+from app.services.supabase import get_supabase, get_supabase_auth
 
 router = APIRouter()
 
 
 @router.post("/register")
-def register(data: RegisterRequest):
+def register(
+    data: RegisterRequest,
+    supabase: Client = Depends(get_supabase),
+    supabase_auth: Client = Depends(get_supabase_auth),
+):
     try:
         result = register_user(
+            supabase=supabase,
+            supabase_auth=supabase_auth,
             email=data.email,
             password=data.password,
             full_name=data.full_name,
@@ -42,9 +49,13 @@ def register(data: RegisterRequest):
 
 
 @router.post("/login")
-def login(data: LoginRequest):
+def login(
+    data: LoginRequest,
+    supabase_auth: Client = Depends(get_supabase_auth),
+):
     try:
         response = login_user(
+            supabase_auth=supabase_auth,
             email=data.email,
             password=data.password,
         )

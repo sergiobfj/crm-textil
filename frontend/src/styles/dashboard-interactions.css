@@ -14,6 +14,9 @@
 .notification-panel p { margin: 12px 0; color: #5d716b; font-size: 11px; line-height: 1.45; }
 .notification-panel strong { color: var(--ink); }
 .notification-panel a { color: #356e5b; font-size: 10px; font-weight: 800; }
+.notification-panel__item { display: block; width: 100%; margin: 4px 0; padding: 9px 0; color: #5d716b; font: 500 11px/1.45 var(--font); text-align: left; }
+.notification-panel__item:hover { color: var(--ink); }
+.notification-panel__link { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: #356e5b !important; font: 800 10px var(--font); }
 .period-select { position: relative; display: flex; align-items: center; padding: 0 7px; cursor: pointer; border: 1px solid #e2e7e4; border-radius: 6px; }
 .period-select select { padding: 7px 15px 7px 0; color: #667872; cursor: pointer; appearance: none; outline: 0; background: transparent; border: 0; font: 600 10px var(--font); }
 .period-select svg { position: absolute; right: 7px; pointer-events: none; }

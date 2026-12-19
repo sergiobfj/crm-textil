@@ -1,6 +1,9 @@
-from app.services.supabase import supabase, supabase_auth
+from supabase import Client
+
 
 def register_user(
+    supabase: Client,
+    supabase_auth: Client,
     email: str,
     password: str,
     full_name: str,
@@ -68,7 +71,7 @@ def register_user(
         raise
 
 
-def login_user(email: str, password: str):
+def login_user(supabase_auth: Client, email: str, password: str):
     response = supabase_auth.auth.sign_in_with_password({
         "email": email,
         "password": password,

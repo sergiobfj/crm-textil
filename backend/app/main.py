@@ -1,7 +1,7 @@
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.api.parties import router as parties_router
-from app.core.config import settings
+from app.core.config import CorsSettings
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -12,7 +12,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
+    allow_origins=CorsSettings().cors_origins_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept"],
@@ -22,7 +22,7 @@ app.include_router(
     auth_router,
     prefix="/auth",
     tags=["Auth"],
-)
+)d
 
 app.include_router(
     health_router,
