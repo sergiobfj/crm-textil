@@ -1,11 +1,11 @@
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, status
+from fastapi import APIRouter, status, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.core.config import settings
+from app.core.config import Settings, get_settings
 
 router = APIRouter()
 
@@ -41,7 +41,7 @@ class DatabaseDisconnected(BaseModel):
         },
     },
 )
-def database_health():
+def database_health(settings: Settings = Depends(get_settings)):
     try:
         # PostgREST executes the query with LIMIT 0, so it reads no business rows.
         response = httpx.head(
