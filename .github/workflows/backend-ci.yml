@@ -11,6 +11,18 @@ jobs:
   tests:
     name: Backend tests
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -28,3 +40,11 @@ jobs:
 
       - name: Run backend tests
         run: python -m pytest -q
+
+      - name: Test parties RLS in disposable PostgreSQL
+        working-directory: supabase
+        env:
+          PGPASSWORD: disposable
+        run: |
+          psql -X -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -f tests/bootstrap.sql -f migrations/20261218074046_parties_organization_rls.sql -f tests/parties.sql
